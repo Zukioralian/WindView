@@ -1,0 +1,39 @@
+header <windview.h>
+link "windview"
+
+func vw_boot(str.title borrow_cstr) -> int = vw_boot
+func vw_pump() -> int = vw_pump
+func vw_shot(str.path borrow_cstr) -> int = vw_shot
+func vw_event_arg() -> int = vw_event_arg
+func vw_event_arg2() -> int = vw_event_arg2
+func vw_shutdown() -> void = vw_shutdown
+func vw_argc() -> int = vw_argc
+func vw_arg(int.i) -> str = vw_arg copy_cstr
+func vw_is_image(str.path borrow_cstr) -> int = vw_is_image
+func vw_is_video(str.path borrow_cstr) -> int = vw_is_video
+func vw_scan(str.dir borrow_cstr) -> int = vw_scan
+func vw_list(int.i) -> str = vw_list copy_cstr
+func vw_find(str.path borrow_cstr) -> int = vw_find
+func vw_dir(str.path borrow_cstr) -> str = vw_dir copy_cstr
+func vw_base(str.path borrow_cstr) -> str = vw_base copy_cstr
+func vw_canon(str.path borrow_cstr) -> str = vw_canon copy_cstr
+func vw_show_image(str.path borrow_cstr) -> int = vw_show_image
+func vw_play(str.path borrow_cstr) -> int = vw_play
+func vw_toggle() -> void = vw_toggle
+func vw_seek_frac(frac.f) -> void = vw_seek_frac
+func vw_seek_ms(int.ms) -> void = vw_seek_ms
+func vw_position() -> int = vw_position
+func vw_duration() -> int = vw_duration
+func vw_playing() -> int = vw_playing
+func vw_mode() -> int = vw_mode
+func vw_set_volume(int.v) -> void = vw_set_volume
+func vw_volume() -> int = vw_volume
+func vw_set_zoom(frac.z) -> void = vw_set_zoom
+func vw_pan(int.dx, int.dy) -> void = vw_pan
+func vw_set_tray(int.enabled) -> void = vw_set_tray
+func vw_hud(str.text borrow_cstr) -> void = vw_hud
+func vw_time(str.text borrow_cstr) -> void = vw_time
+func vw_set_slider(int.pos) -> void = vw_set_slider
+func vw_fs() -> void = vw_fs
+func vw_open_dialog() -> int = vw_open_dialog
+func vw_selected() -> str = vw_selected copy_cstr

@@ -1,0 +1,35 @@
+// WindView — лёгкий просмотрщик фото и видео на Wind + GTK3 + GStreamer.
+c.import <windview>
+use state
+use player
+use events
+
+func.wv_main() {
+    windview.vw_boot("WindView")
+    windview.vw_set_volume(g_vol)
+    windview.vw_set_tray(1)
+
+    if windview.vw_argc() > 1 {
+        load_file(windview.vw_arg(1))
+    } else {
+        windview.vw_open_dialog()
+    }
+
+    int.running = 1
+    while running == 1 && g_quit == 0 {
+        int.ev = windview.vw_pump()
+        if ev == EV_QUIT {
+            running = 0
+            break
+        }
+        if ev != 0 {
+            handle(ev)
+        }
+        update_hud()
+        tick_hide()
+        time.sleep(0.02)
+    }
+    windview.vw_shutdown()
+}
+
+wv_main()

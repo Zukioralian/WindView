@@ -1,0 +1,31 @@
+// Глобальное состояние и константы событий WindView.
+
+global int.g_mode = 0        // 0 фото, 1 видео
+global str.g_current = ""
+global str.g_dir = ""
+global int.g_index = 0
+global int.g_count = 0
+global int.g_vol = 60
+global int.g_last_vol = 60
+global int.g_quit = 0
+global int.g_ticks = 0
+global frac.g_zoom = 1.0
+
+// события (зеркала windview.h)
+global int.EV_QUIT      = 1
+global int.EV_KEY       = 2
+global int.EV_CLICK     = 3
+global int.EV_WHEEL     = 4
+global int.EV_DRAG      = 5
+global int.EV_TRAY      = 6
+global int.EV_MEDIA_END = 7
+global int.EV_MEDIA_ERR = 8
+global int.EV_FILE      = 9
+global int.EV_MOTION    = 10
+
+// кнопки трая
+global int.TRAY_OPEN = 1
+global int.TRAY_PREV = 2
+global int.TRAY_PLAY = 3
+global int.TRAY_NEXT = 4
+global int.TRAY_FS   = 5

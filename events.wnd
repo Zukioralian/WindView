@@ -1,0 +1,123 @@
+// Обработка событий клавиатуры, мыши, трея и GStreamer.
+c.import <windview>
+use state
+use player
+
+func.handle(int.ev) -> void {
+    if ev == EV_KEY {
+        int.k = windview.vw_event_arg()
+        if k == 32 || k == 65293 {      // пробел / Enter
+            toggle_play()
+            touch()
+        } else if k == 65361 {          // Left
+            if g_mode == 1 {
+                seek_sec(-5)
+            } else {
+                navigate(-1)
+            }
+            touch()
+        } else if k == 65363 {          // Right
+            if g_mode == 1 {
+                seek_sec(5)
+            } else {
+                navigate(1)
+            }
+            touch()
+        } else if k == 65362 {          // Up
+            vol_by(5)
+            touch()
+        } else if k == 65364 {          // Down
+            vol_by(-5)
+            touch()
+        } else if k == 61 || k == 65451 { // '=' / '+'
+            zoom_by(1)
+            touch()
+        } else if k == 65453 {          // '-'
+            zoom_by(-1)
+            touch()
+        } else if k == 102 {            // 'f'
+            toggle_fs()
+            touch()
+        } else if k == 111 {            // 'o'
+            open_dialog()
+            touch()
+        } else if k == 109 {            // 'm'
+            mute()
+            touch()
+        } else if k == 48 {             // '0'
+            if g_mode == 0 {
+                g_zoom = 1.0
+                windview.vw_set_zoom(1.0)
+            }
+            touch()
+        } else if k == 65307 {          // Escape — выход
+            g_quit = 1
+            return
+        }
+        return
+    }
+    if ev == EV_CLICK {
+        if g_mode == 1 && windview.vw_event_arg() == 1 {
+            toggle_play()
+        }
+        touch()
+        return
+    }
+    if ev == EV_WHEEL {
+        if windview.vw_event_arg() > 0 {
+            zoom_by(1)
+        } else {
+            zoom_by(-1)
+        }
+        touch()
+        return
+    }
+    if ev == EV_DRAG {
+        if g_mode == 0 {
+            windview.vw_pan(windview.vw_event_arg(), windview.vw_event_arg2())
+        }
+        touch()
+        return
+    }
+    if ev == EV_TRAY {
+        int.a = windview.vw_event_arg()
+        if a == TRAY_OPEN {
+            open_dialog()
+        } else if a == TRAY_PREV {
+            navigate(-1)
+        } else if a == TRAY_PLAY {
+            toggle_play()
+        } else if a == TRAY_NEXT {
+            navigate(1)
+        } else if a == TRAY_FS {
+            toggle_fs()
+        } else if a >= 1000 {
+            frac.f = frac(a - 1000) / 1000.0
+            seek_frac(f)
+        }
+        touch()
+        return
+    }
+    if ev == EV_MEDIA_END {
+        if g_mode == 1 {
+            navigate(1)
+        }
+        touch()
+        return
+    }
+    if ev == EV_MEDIA_ERR {
+        windview.vw_hud("не удалось воспроизвести файл")
+        touch()
+        return
+    }
+    if ev == EV_FILE {
+        load_file(windview.vw_selected())
+        return
+    }
+    if ev == EV_MOTION {
+        if windview.vw_event_arg() == 1 {
+            touch()
+        }
+        return
+    }
+}

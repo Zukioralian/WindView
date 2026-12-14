@@ -1,0 +1,192 @@
+// Управление воспроизведением, навигацией, масштабом и HUD.
+c.import <windview>
+use state
+
+func.touch() -> void {
+    g_ticks = 0
+    windview.vw_set_tray(1)
+}
+
+func.pad2(int.v) -> str {
+    if v < 10 {
+        return "0" + str(v)
+    }
+    return str(v)
+}
+
+func.ms_text(int.ms) -> str {
+    int.s = ms / 1000
+    int.h = s / 3600
+    s = s % 3600
+    int.m = s / 60
+    s = s % 60
+    if h > 0 {
+        return pad2(h) + ":" + pad2(m) + ":" + pad2(s)
+    }
+    return pad2(m) + ":" + pad2(s)
+}
+
+func.load_file(str.path) -> void {
+    if path == "" {
+        return
+    }
+    str.canon = windview.vw_canon(path)
+    bool.ok = false
+    if windview.vw_is_image(canon) == 1 {
+        int.r = windview.vw_show_image(canon)
+        if r == 1 {
+            g_mode = 0
+            ok = true
+        }
+    } else if windview.vw_is_video(canon) == 1 {
+        int.v = windview.vw_play(canon)
+        if v == 1 {
+            g_mode = 1
+            ok = true
+        }
+    }
+    if ok == false {
+        windview.vw_hud("не удалось открыть файл")
+        return
+    }
+    g_current = canon
+    g_dir = windview.vw_dir(canon)
+    g_count = windview.vw_scan(g_dir)
+    g_index = windview.vw_find(canon)
+    if g_index < 0 {
+        g_index = 0
+    }
+    g_zoom = 1.0
+    windview.vw_set_zoom(1.0)
+    windview.vw_set_volume(g_vol)
+    windview.vw_set_slider(0)
+    windview.vw_time("00:00 / 00:00")
+    touch()
+}
+
+func.navigate(int.delta) -> void {
+    if g_count <= 1 {
+        return
+    }
+    int.n = (g_index + delta + g_count) % g_count
+    str.p = windview.vw_list(n)
+    if p == "" {
+        return
+    }
+    load_file(p)
+}
+
+func.toggle_play() -> void {
+    if g_mode == 1 {
+        windview.vw_toggle()
+    }
+}
+
+func.zoom_by(int.dir) -> void {
+    if g_mode != 0 {
+        return
+    }
+    if dir > 0 {
+        g_zoom = g_zoom * 1.25
+    } else {
+        g_zoom = g_zoom / 1.25
+    }
+    if g_zoom < 0.05 {
+        g_zoom = 0.05
+    }
+    if g_zoom > 24.0 {
+        g_zoom = 24.0
+    }
+    if g_zoom > 0.999 && g_zoom < 1.001 {
+        g_zoom = 1.0
+    }
+    windview.vw_set_zoom(g_zoom)
+}
+
+func.vol_by(int.dv) -> void {
+    g_vol = g_vol + dv
+    if g_vol < 0 {
+        g_vol = 0
+    }
+    if g_vol > 100 {
+        g_vol = 100
+    }
+    windview.vw_set_volume(g_vol)
+}
+
+func.mute() -> void {
+    if g_vol > 0 {
+        g_last_vol = g_vol
+        g_vol = 0
+    } else {
+        g_vol = g_last_vol
+    }
+    windview.vw_set_volume(g_vol)
+}
+
+func.seek_sec(int.ds) -> void {
+    if g_mode != 1 {
+        return
+    }
+    int.pos = windview.vw_position()
+    int.dur = windview.vw_duration()
+    int.np = pos + ds * 1000
+    if np < 0 {
+        np = 0
+    }
+    if dur > 0 && np > dur {
+        np = dur
+    }
+    windview.vw_seek_ms(np)
+}
+
+func.seek_frac(frac.f) -> void {
+    if g_mode == 1 {
+        windview.vw_seek_frac(f)
+    }
+}
+
+func.toggle_fs() -> void {
+    windview.vw_fs()
+}
+
+func.open_dialog() -> void {
+    windview.vw_open_dialog()
+}
+
+func.update_hud() -> void {
+    str.text = ""
+    if g_count > 0 {
+        text = "${g_index + 1}/${g_count} "
+    }
+    text = text + windview.vw_base(g_current)
+    if g_mode == 0 {
+        text = text + "  " + str(g_zoom) + "x"
+    }
+    windview.vw_hud(text)
+    if g_mode == 1 {
+        int.dur = windview.vw_duration()
+        int.pos = windview.vw_position()
+        windview.vw_time(ms_text(pos) + " / " + ms_text(dur))
+        if dur > 0 {
+            int.sl = pos * 1000 / dur
+            if sl < 0 {
+                sl = 0
+            }
+            if sl > 1000 {
+                sl = 1000
+            }
+            windview.vw_set_slider(sl)
+        }
+    }
+}
+
+func.tick_hide() -> void {
+    g_ticks = g_ticks + 1
+    if g_ticks > 120 {
+        windview.vw_set_tray(0)
+    }
+    if g_ticks > 400 {
+        g_ticks = 400
+    }
+}
