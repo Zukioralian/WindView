@@ -70,6 +70,8 @@ int         vw_volume(void);
 /* image knob, HUD, tray */
 void        vw_set_zoom(double z);
 void        vw_pan(int dx, int dy);
+void        vw_rotate(int steps);
+void        vw_reset_view(void);
 void        vw_set_tray(int on);
 void        vw_hud(const char *text);
 void        vw_time(const char *text);

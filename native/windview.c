@@ -21,6 +21,7 @@ static GstElement *g_pipeline;
 static GdkPixbuf *g_pixbuf;
 static int g_mode = WV_IMAGE;
 static double g_zoom = 1.0, g_pan_x = 0.0, g_pan_y = 0.0;
+static int g_rot = 0;
 static double g_volume = 0.0; /* 0..100 */
 static char *g_selected = NULL;
 static gboolean g_updating_slider = FALSE;
@@ -112,13 +113,17 @@ static gboolean draw_image(GtkWidget *w, cairo_t *cr, gpointer data) {
     gdouble iw = gdk_pixbuf_get_width(g_pixbuf);
     gdouble ih = gdk_pixbuf_get_height(g_pixbuf);
     if (iw <= 0 || ih <= 0) return FALSE;
-    gdouble fit = MIN(W / iw, H / ih);
+    gdouble rw = (g_rot % 2 == 1) ? ih : iw;
+    gdouble rh = (g_rot % 2 == 1) ? iw : ih;
+    gdouble fit = MIN(W / rw, H / rh);
     gdouble scale = fit * g_zoom;
-    gdouble ox = (W - iw * scale) / 2.0 + g_pan_x;
-    gdouble oy = (H - ih * scale) / 2.0 + g_pan_y;
+    gdouble cx = W / 2.0 + g_pan_x;
+    gdouble cy = H / 2.0 + g_pan_y;
     cairo_save(cr);
-    cairo_translate(cr, ox, oy);
+    cairo_translate(cr, cx, cy);
+    cairo_rotate(cr, g_rot * (G_PI / 2.0));
     cairo_scale(cr, scale, scale);
+    cairo_translate(cr, -iw / 2.0, -ih / 2.0);
     gdk_cairo_set_source_pixbuf(cr, g_pixbuf, 0, 0);
     cairo_paint(cr);
     cairo_restore(cr);
@@ -316,6 +321,7 @@ static int classify_load(const char *path) {
         g_zoom = 1.0;
         g_pan_x = 0.0;
         g_pan_y = 0.0;
+        g_rot = 0;
         gtk_widget_show(g_image_da);
         gtk_widget_hide(g_video_da);
         if (g_slider) gtk_widget_hide(g_slider);
@@ -555,6 +561,17 @@ void vw_set_zoom(double z) {
 void vw_pan(int dx, int dy) {
     g_pan_x += dx;
     g_pan_y += dy;
+    gtk_widget_queue_draw(g_image_da);
+}
+void vw_rotate(int steps) {
+    g_rot = ((g_rot + steps) % 4 + 4) % 4;
+    gtk_widget_queue_draw(g_image_da);
+}
+void vw_reset_view(void) {
+    g_zoom = 1.0;
+    g_pan_x = 0.0;
+    g_pan_y = 0.0;
+    g_rot = 0;
     gtk_widget_queue_draw(g_image_da);
 }
 void vw_set_tray(int on) {

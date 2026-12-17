@@ -162,6 +162,8 @@ func.update_hud() -> void {
     text = text + windview.vw_base(g_current)
     if g_mode == 0 {
         text = text + "  " + str(g_zoom) + "x"
+    } else if g_vol == 0 {
+        text = text + "  [MUTE]"
     }
     windview.vw_hud(text)
     if g_mode == 1 {

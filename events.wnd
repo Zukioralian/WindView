@@ -47,7 +47,17 @@ func.handle(int.ev) -> void {
         } else if k == 48 {             // '0'
             if g_mode == 0 {
                 g_zoom = 1.0
-                windview.vw_set_zoom(1.0)
+                windview.vw_reset_view()
+            }
+            touch()
+        } else if k == 114 {            // 'r'
+            if g_mode == 0 {
+                windview.vw_rotate(1)
+            }
+            touch()
+        } else if k == 82 {             // 'R'
+            if g_mode == 0 {
+                windview.vw_rotate(-1)
             }
             touch()
         } else if k == 65307 {          // Escape — выход
