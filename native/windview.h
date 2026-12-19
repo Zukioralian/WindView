@@ -66,6 +66,20 @@ int         vw_playing(void);
 int         vw_mode(void);
 void        vw_set_volume(int v); /* 0..100 */
 int         vw_volume(void);
+void        vw_set_rate(double rate);
+void        vw_set_resume(int ms); /* 0 or less disables resume */
+
+/* subtitles */
+const char *vw_find_sub(const char *video); /* sibling .srt/.vtt or "" */
+void        vw_set_sub(const char *path);   /* "" clears */
+
+/* persistence and window */
+const char *vw_state_file(void); /* $XDG_STATE_HOME/windview/state.json */
+void        vw_set_title(const char *title);
+void        vw_set_open_dir(const char *dir);
+
+/* directory check */
+int         vw_is_dir(const char *path);
 
 /* image knob, HUD, tray */
 void        vw_set_zoom(double z);

@@ -1,0 +1,88 @@
+// Сохранение позиций видео и последней папки в state.json.
+c.import <windview>
+use state
+
+func.esc_json(str.s) -> str {
+    str.out = ""
+    for i in 0..s.len {
+        str.c = s[i]
+        if c == "\"" {
+            out = out + "\\\""
+        } else if c == "\\" {
+            out = out + "\\\\"
+        } else {
+            out = out + c
+        }
+    }
+    return out
+}
+
+func.pos_get(str.path) -> frac {
+    for i in 0..g_saved_paths.len {
+        if g_saved_paths[i] == path {
+            return g_saved_pos[i]
+        }
+    }
+    return 0.0
+}
+
+func.pos_set(str.path, frac.sec) -> void {
+    for i in 0..g_saved_paths.len {
+        if g_saved_paths[i] == path {
+            g_saved_pos[i] = sec
+            return
+        }
+    }
+    g_saved_paths.add(path)
+    g_saved_pos.add(sec)
+}
+
+func.pos_reset(str.path) -> void {
+    pos_set(path, 0.0)
+}
+
+func.state_load() -> void {
+    g_state_file = windview.vw_state_file()
+    if g_state_file == "" {
+        return
+    }
+    if file.exists(g_state_file) == false {
+        return
+    }
+    try {
+        str.data = file.read(g_state_file)
+        var root = json.decode(data)
+        g_saved_folder = root.get("folder").str()
+        var arr = root.get("files")
+        int.n = arr.len()
+        for i in 0..n {
+            var item = arr.at(i)
+            str.path = item.get("path").str()
+            frac.sec = item.get("pos").frac()
+            if path != "" && sec > 0.0 {
+                pos_set(path, sec)
+            }
+        }
+    } catch err {
+        // битый state.json не должен мешать просмотру
+    }
+}
+
+func.state_save() -> void {
+    if g_state_file == "" {
+        return
+    }
+    str.out = "{\"folder\":\"" + esc_json(g_saved_folder) + "\",\"files\":["
+    for i in 0..g_saved_paths.len {
+        if i > 0 {
+            out = out + ","
+        }
+        out = out + "{\"path\":\"" + esc_json(g_saved_paths[i]) + "\",\"pos\":" + str(g_saved_pos[i]) + "}"
+    }
+    out = out + "]}"
+    try {
+        file.write(g_state_file, out)
+    } catch err {
+        windview.vw_hud("не удалось сохранить состояние")
+    }
+}

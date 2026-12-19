@@ -44,6 +44,13 @@ func.handle(int.ev) -> void {
         } else if k == 109 {            // 'm'
             mute()
             touch()
+        } else if k == 91 || k == 93 {   // '[' / ']' — скорость видео
+            if k == 91 {
+                rate_by(-1)
+            } else {
+                rate_by(1)
+            }
+            touch()
         } else if k == 48 {             // '0'
             if g_mode == 0 {
                 g_zoom = 1.0
@@ -110,7 +117,7 @@ func.handle(int.ev) -> void {
     }
     if ev == EV_MEDIA_END {
         if g_mode == 1 {
-            navigate(1)
+            finish_media()
         }
         touch()
         return

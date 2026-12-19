@@ -1,16 +1,56 @@
 // WindView — лёгкий просмотрщик фото и видео на Wind + GTK3 + GStreamer.
 c.import <windview>
 use state
+use storage
 use player
 use events
 
+func.parse_args() -> str {
+    str.path = ""
+    int.i = 1
+    while i < windview.vw_argc() {
+        str.a = windview.vw_arg(i)
+        if a == "--sub" {
+            i = i + 1
+            if i < windview.vw_argc() {
+                g_sub = windview.vw_arg(i)
+            }
+        } else if path == "" {
+            path = a
+        }
+        i = i + 1
+    }
+    return path
+}
+
+func.open_start(str.path) -> void {
+    if path == "" {
+        return
+    }
+    if windview.vw_is_dir(path) == 1 {
+        int.n = windview.vw_scan(path)
+        if n > 0 {
+            load_file(windview.vw_list(0))
+        } else {
+            windview.vw_hud("в папке нет фото и видео")
+        }
+        return
+    }
+    load_file(path)
+}
+
 func.wv_main() {
     windview.vw_boot("WindView")
+    state_load()
+    str.path = parse_args()
     windview.vw_set_volume(g_vol)
     windview.vw_set_tray(1)
+    windview.vw_set_open_dir(g_saved_folder)
 
-    if windview.vw_argc() > 1 {
-        load_file(windview.vw_arg(1))
+    if path != "" {
+        open_start(path)
+    } else if g_saved_folder != "" && windview.vw_is_dir(g_saved_folder) == 1 && windview.vw_scan(g_saved_folder) > 0 {
+        load_file(windview.vw_list(0))
     } else {
         windview.vw_open_dialog()
     }
@@ -29,6 +69,8 @@ func.wv_main() {
         tick_hide()
         time.sleep(0.02)
     }
+    remember_position()
+    state_save()
     windview.vw_shutdown()
 }
 

@@ -1,6 +1,7 @@
 // Управление воспроизведением, навигацией, масштабом и HUD.
 c.import <windview>
 use state
+use storage
 
 func.touch() -> void {
     g_ticks = 0
@@ -26,10 +27,21 @@ func.ms_text(int.ms) -> str {
     return pad2(m) + ":" + pad2(s)
 }
 
+func.remember_position() -> void {
+    if g_eos != 0 || g_mode != 1 || g_current == "" {
+        return
+    }
+    int.pos = windview.vw_position()
+    if pos > 0 {
+        pos_set(g_current, frac(pos) / 1000.0)
+    }
+}
+
 func.load_file(str.path) -> void {
     if path == "" {
         return
     }
+    remember_position()
     str.canon = windview.vw_canon(path)
     bool.ok = false
     if windview.vw_is_image(canon) == 1 {
@@ -39,10 +51,19 @@ func.load_file(str.path) -> void {
             ok = true
         }
     } else if windview.vw_is_video(canon) == 1 {
+        str.sub = g_sub
+        if sub == "" {
+            sub = windview.vw_find_sub(canon)
+        }
+        windview.vw_set_sub(sub)
+        frac.saved = pos_get(canon)
+        int.resume = int(saved * 1000.0)
+        windview.vw_set_resume(resume)
         int.v = windview.vw_play(canon)
         if v == 1 {
             g_mode = 1
             ok = true
+            windview.vw_set_rate(g_rates[g_rate_idx])
         }
     }
     if ok == false {
@@ -56,11 +77,14 @@ func.load_file(str.path) -> void {
     if g_index < 0 {
         g_index = 0
     }
+    g_saved_folder = g_dir
+    g_eos = 0
     g_zoom = 1.0
     windview.vw_set_zoom(1.0)
     windview.vw_set_volume(g_vol)
     windview.vw_set_slider(0)
     windview.vw_time("00:00 / 00:00")
+    state_save()
     touch()
 }
 
@@ -101,6 +125,23 @@ func.zoom_by(int.dir) -> void {
         g_zoom = 1.0
     }
     windview.vw_set_zoom(g_zoom)
+}
+
+func.rate_by(int.dir) -> void {
+    if g_mode != 1 {
+        return
+    }
+    int.idx = g_rate_idx + dir
+    if idx < 0 {
+        idx = 0
+    }
+    if idx >= g_rates.len {
+        idx = g_rates.len - 1
+    }
+    if idx != g_rate_idx {
+        g_rate_idx = idx
+        windview.vw_set_rate(g_rates[g_rate_idx])
+    }
 }
 
 func.vol_by(int.dv) -> void {
@@ -154,18 +195,44 @@ func.open_dialog() -> void {
     windview.vw_open_dialog()
 }
 
+func.finish_media() -> void {
+    if g_mode != 1 {
+        return
+    }
+    if g_current != "" {
+        pos_reset(g_current)
+        state_save()
+    }
+    if g_count > 1 {
+        g_eos = 1
+        navigate(1)
+    }
+}
+
 func.update_hud() -> void {
     str.text = ""
     if g_count > 0 {
         text = "${g_index + 1}/${g_count} "
     }
     text = text + windview.vw_base(g_current)
+    str.rt = ""
     if g_mode == 0 {
         text = text + "  " + str(g_zoom) + "x"
-    } else if g_vol == 0 {
-        text = text + "  [MUTE]"
+    } else {
+        rt = str(g_rates[g_rate_idx]) + "x"
+        text = text + "  " + rt
+        if g_vol == 0 {
+            text = text + "  [MUTE]"
+        }
     }
     windview.vw_hud(text)
+    if g_current == "" {
+        windview.vw_set_title("WindView")
+    } else if g_mode == 1 {
+        windview.vw_set_title("WindView - " + windview.vw_base(g_current) + "  " + rt)
+    } else {
+        windview.vw_set_title("WindView - " + windview.vw_base(g_current))
+    }
     if g_mode == 1 {
         int.dur = windview.vw_duration()
         int.pos = windview.vw_position()
@@ -190,5 +257,15 @@ func.tick_hide() -> void {
     }
     if g_ticks > 400 {
         g_ticks = 400
+    }
+    if g_mode == 1 {
+        g_save_ticks = g_save_ticks + 1
+        if g_save_ticks >= 250 {
+            g_save_ticks = 0
+            remember_position()
+            state_save()
+        }
+    } else {
+        g_save_ticks = 0
     }
 }

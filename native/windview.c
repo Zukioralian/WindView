@@ -5,6 +5,7 @@
 
 #include <gtk/gtk.h>
 #include <gdk/gdkx.h>
+#include <glib/gstdio.h>
 #include <gst/gst.h>
 #include <gst/video/videooverlay.h>
 
@@ -12,6 +13,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <locale.h>
 
 extern int wind_main(void); /* Wind's generated main(void), renamed by -Dmain. */
 
@@ -26,6 +28,18 @@ static double g_volume = 0.0; /* 0..100 */
 static char *g_selected = NULL;
 static gboolean g_updating_slider = FALSE;
 static double g_last_seek_sent = 0.0;
+
+/* playback */
+static double g_rate = 1.0;
+static gboolean g_rate_applied = TRUE;
+static gint64 g_resume_ms = -1;
+static gboolean g_resume_done = TRUE;
+
+/* subtitles */
+static char *g_sub_path = NULL;
+
+/* last window folder used as the open dialog start */
+static char *g_open_dir = NULL;
 
 /* argv captured by real main */
 static int g_argc = 0;
@@ -54,6 +68,56 @@ static void push_ev(int code, int a0, int a1) {
 /* ---------- forward declarations ---------- */
 static void set_overlay_geometry(void);
 static GtkWidget *icon_button(const char *name, int action);
+static void apply_suburi(void);
+static int rate_seek(void);
+static char *abs_path(const char *p);
+
+/* ---------- playback helpers ---------- */
+static int rate_seek(void) {
+    if (!g_pipeline) return 0;
+    GstState st;
+    if (gst_element_get_state(g_pipeline, &st, NULL, 0) != GST_STATE_CHANGE_SUCCESS) return 0;
+    if (st < GST_STATE_PAUSED) return 0;
+    gboolean ok = gst_element_seek(g_pipeline, g_rate, GST_FORMAT_TIME,
+        (GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_ACCURATE),
+        GST_SEEK_TYPE_NONE, 0, GST_SEEK_TYPE_NONE, 0);
+    if (ok) g_rate_applied = TRUE;
+    return ok ? 1 : 0;
+}
+
+static void apply_pending(gint64 unused) {
+    (void)unused;
+    if (!g_pipeline) return;
+    if (!g_resume_done && g_resume_ms >= 0) {
+        g_resume_done = TRUE;
+        gint64 target = g_resume_ms * GST_MSECOND;
+        gint64 dur = 0;
+        if (gst_element_query_duration(g_pipeline, GST_FORMAT_TIME, &dur) && dur > 0 &&
+            target > dur - 500 * GST_MSECOND)
+            target = 0;
+        gst_element_seek_simple(g_pipeline, GST_FORMAT_TIME,
+            (GstSeekFlags)(GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_ACCURATE), target);
+    }
+    if (g_rate != 1.0 && !g_rate_applied)
+        rate_seek();
+}
+
+static void apply_suburi(void) {
+    if (!g_pipeline) return;
+    if (g_sub_path && *g_sub_path) {
+        gchar *abs = abs_path(g_sub_path);
+        gchar *uri = abs ? g_filename_to_uri(abs, NULL, NULL) : NULL;
+        g_free(abs);
+        if (uri) {
+            /* playbin inserts a subparse element after the demuxer and
+               renders the parsed cues through its subtitle overlay. */
+            g_object_set(g_pipeline, "suburi", uri, NULL);
+            g_free(uri);
+        }
+    } else {
+        g_object_set(g_pipeline, "suburi", NULL, NULL);
+    }
+}
 
 /* ---------- callbacks (plain C) ---------- */
 static void on_tray_clicked(GtkWidget *w, gpointer data) {
@@ -72,9 +136,19 @@ static GtkWidget *icon_button(const char *name, int action) {
 
 static gboolean bus_msg(GstBus *bus, GstMessage *m, gpointer data) {
     (void)bus; (void)data;
-    if (GST_MESSAGE_TYPE(m) == GST_MESSAGE_EOS) {
+    GstMessageType type = GST_MESSAGE_TYPE(m);
+    if (type == GST_MESSAGE_EOS) {
         push_ev(EV_MEDIA_END, 0, 0);
-    } else if (GST_MESSAGE_TYPE(m) == GST_MESSAGE_ERROR) {
+    } else if (type == GST_MESSAGE_ASYNC_DONE) {
+        apply_pending(0);
+    } else if (type == GST_MESSAGE_STATE_CHANGED) {
+        if (GST_MESSAGE_SRC(m) == GST_OBJECT(g_pipeline)) {
+            GstState old, now, pending;
+            gst_message_parse_state_changed(m, &old, &now, &pending);
+            if (now >= GST_STATE_PAUSED && pending == GST_STATE_VOID_PENDING)
+                apply_pending(0);
+        }
+    } else if (type == GST_MESSAGE_ERROR) {
         GError *err = NULL;
         gst_message_parse_error(m, &err, NULL);
         if (err) {
@@ -315,6 +389,8 @@ static int classify_load(const char *path) {
         if (g_pipeline) {
             gst_element_set_state(g_pipeline, GST_STATE_NULL);
         }
+        g_resume_ms = -1;
+        g_resume_done = TRUE;
         if (g_pixbuf) g_object_unref(g_pixbuf);
         g_pixbuf = pb;
         g_mode = WV_IMAGE;
@@ -336,12 +412,18 @@ static int classify_load(const char *path) {
             GstElement *asink = gst_element_factory_make("autoaudiosink", "wv-audio");
             g_object_set(g_pipeline, "video-sink", vsink, NULL);
             g_object_set(g_pipeline, "audio-sink", asink, NULL);
+            g_object_set(g_pipeline, "subtitle-font-desc", "Sans Bold 22", NULL);
             gst_object_unref(vsink);
             gst_object_unref(asink);
             GstBus *bus = gst_element_get_bus(g_pipeline);
             gst_bus_add_watch(bus, bus_msg, NULL);
             gst_object_unref(bus);
+            apply_suburi();
+        } else {
+            apply_suburi();
         }
+        g_resume_done = FALSE;
+        g_rate_applied = (g_rate == 1.0);
         gchar *abs = abs_path(path);
         gchar *uri = g_filename_to_uri(abs, NULL, NULL);
         g_free(abs);
@@ -364,6 +446,9 @@ static int classify_load(const char *path) {
 
 int vw_boot(const char *title) {
     gtk_init(NULL, NULL);
+    /* GTK calls setlocale(LC_ALL, ""), but state.json and Wind's str(frac)
+       need a dot as the decimal separator. */
+    setlocale(LC_NUMERIC, "C");
     gst_init(NULL, NULL);
 
     g_window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -503,6 +588,80 @@ const char *vw_canon(const char *path) {
     return buf;
 }
 
+int vw_is_dir(const char *path) {
+    return (path && *path && g_file_test(path, G_FILE_TEST_IS_DIR)) ? 1 : 0;
+}
+
+void vw_set_open_dir(const char *dir) {
+    g_free(g_open_dir);
+    g_open_dir = (dir && *dir) ? g_strdup(dir) : NULL;
+}
+
+const char *vw_state_file(void) {
+    static char *cached = NULL;
+    if (cached) return cached;
+    const char *xdg = getenv("XDG_STATE_HOME");
+    char *dir = NULL;
+    if (xdg && *xdg) {
+        dir = g_build_filename(xdg, "windview", NULL);
+    } else {
+        const char *home = getenv("HOME");
+        if (!home || !*home) return "";
+        dir = g_build_filename(home, ".local", "state", "windview", NULL);
+    }
+    if (g_mkdir_with_parents(dir, 0700) != 0) {
+        g_free(dir);
+        return "";
+    }
+    cached = g_build_filename(dir, "state.json", NULL);
+    g_free(dir);
+    return cached;
+}
+
+void vw_set_title(const char *title) {
+    if (!g_window || !title) return;
+    const char *cur = gtk_window_get_title(GTK_WINDOW(g_window));
+    if (!cur || strcmp(cur, title) != 0)
+        gtk_window_set_title(GTK_WINDOW(g_window), title);
+}
+
+void vw_set_rate(double rate) {
+    if (rate < 0.25) rate = 0.25;
+    if (rate > 4.0) rate = 4.0;
+    if (rate == g_rate) return;
+    g_rate = rate;
+    g_rate_applied = FALSE;
+    rate_seek();
+}
+
+void vw_set_resume(int ms) {
+    g_resume_ms = ms > 0 ? (gint64)ms : -1;
+    g_resume_done = FALSE;
+    if (ms <= 0) g_resume_done = TRUE;
+}
+
+const char *vw_find_sub(const char *video) {
+    static char buf[4096];
+    if (!video || !*video) return "";
+    char base[4096];
+    g_strlcpy(base, video, sizeof base);
+    const char *slash = strrchr(base, '/');
+    char *dot = strrchr(base, '.');
+    if (dot && (!slash || dot > slash)) *dot = 0;
+    static const char *exts[] = {".srt", ".vtt", ".SRT", ".VTT", NULL};
+    for (int i = 0; exts[i]; i++) {
+        g_snprintf(buf, sizeof buf, "%s%s", base, exts[i]);
+        if (g_file_test(buf, G_FILE_TEST_IS_REGULAR)) return buf;
+    }
+    return "";
+}
+
+void vw_set_sub(const char *path) {
+    g_free(g_sub_path);
+    g_sub_path = (path && *path) ? g_strdup(path) : NULL;
+    if (g_pipeline) apply_suburi();
+}
+
 int vw_show_image(const char *path) {
     return classify_load(path) && g_pixbuf && g_mode == WV_IMAGE ? 1 : 0;
 }
@@ -611,6 +770,8 @@ int vw_open_dialog(void) {
     GtkWidget *dialog = gtk_file_chooser_dialog_new("Открыть", GTK_WINDOW(g_window),
         GTK_FILE_CHOOSER_ACTION_OPEN, "_Отмена", GTK_RESPONSE_CANCEL, "_Открыть", GTK_RESPONSE_ACCEPT, NULL);
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(dialog), FALSE);
+    if (g_open_dir && g_file_test(g_open_dir, G_FILE_TEST_IS_DIR))
+        gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), g_open_dir);
     if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
         gchar *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
         if (path) {
@@ -689,6 +850,14 @@ void vw_shutdown(void) {
     if (g_scan_dir) {
         g_free(g_scan_dir);
         g_scan_dir = NULL;
+    }
+    if (g_sub_path) {
+        g_free(g_sub_path);
+        g_sub_path = NULL;
+    }
+    if (g_open_dir) {
+        g_free(g_open_dir);
+        g_open_dir = NULL;
     }
 }
 

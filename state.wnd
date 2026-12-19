@@ -3,13 +3,26 @@
 global int.g_mode = 0        // 0 фото, 1 видео
 global str.g_current = ""
 global str.g_dir = ""
+global str.g_saved_folder = ""
+global str.g_sub = ""        // --sub FILE
 global int.g_index = 0
 global int.g_count = 0
 global int.g_vol = 60
 global int.g_last_vol = 60
 global int.g_quit = 0
 global int.g_ticks = 0
+global int.g_save_ticks = 0
+global int.g_eos = 0
 global frac.g_zoom = 1.0
+
+// скорость воспроизведения
+global frac.list.g_rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
+global int.g_rate_idx = 2
+
+// сохранённые позиции видео (параллельные списки путь -> секунды)
+global str.list.g_saved_paths = []
+global frac.list.g_saved_pos = []
+global str.g_state_file = ""
 
 // события (зеркала windview.h)
 global int.EV_QUIT      = 1
