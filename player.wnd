@@ -1,5 +1,5 @@
 // Управление воспроизведением, навигацией, масштабом и HUD.
-c.import <windview>
+use windview
 use state
 use storage
 

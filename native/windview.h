@@ -40,7 +40,7 @@ int         vw_event_arg(void);
 int         vw_event_arg2(void);
 void        vw_shutdown(void);
 
-/* argv captured by the native main() */
+/* Process arguments captured before the Wind entry point runs. */
 int         vw_argc(void);
 const char *vw_arg(int i);
 

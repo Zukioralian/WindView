@@ -1,5 +1,5 @@
 // Сохранение позиций видео и последней папки в state.json.
-c.import <windview>
+use windview
 use state
 
 func.esc_json(str.s) -> str {

@@ -4,8 +4,11 @@
 
 ## Зависимости
 
-- `wind`, `gcc`, `make`
-- `gtk+-3.0`, `gstreamer-1.0`
+Сборка для Linux x86_64 с glibc:
+
+- Wind 4.0.0 (`wind`, `wndpkg`), `bubblewrap`, `binutils`
+- `gcc`, `make`
+- `gtk+-3.0`, `gstreamer-1.0`, `gstreamer-video-1.0`
 
 ## Сборка и запуск
 

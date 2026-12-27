@@ -1,5 +1,5 @@
 // WindView — лёгкий просмотрщик фото и видео на Wind + GTK3 + GStreamer.
-c.import <windview>
+use windview
 use state
 use storage
 use player

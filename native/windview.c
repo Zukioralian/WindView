@@ -1,6 +1,4 @@
-/* WindView native bridge: GTK3 window + GStreamer playbin + image rendering.
-   Compiled into libwindview.a and the real main() lives here so Wind keeps
-   its own main(void) as wind_main. */
+/* WindView native bridge: GTK3 window + GStreamer playbin + image rendering. */
 #include "windview.h"
 
 #include <gtk/gtk.h>
@@ -15,7 +13,6 @@
 #include <strings.h>
 #include <locale.h>
 
-extern int wind_main(void); /* Wind's generated main(void), renamed by -Dmain. */
 
 /* ---------- globals ---------- */
 static GtkWidget *g_window, *g_image_da, *g_video_da, *g_tray, *g_hud, *g_time, *g_slider;
@@ -41,7 +38,7 @@ static char *g_sub_path = NULL;
 /* last window folder used as the open dialog start */
 static char *g_open_dir = NULL;
 
-/* argv captured by real main */
+/* argv captured before Wind starts */
 static int g_argc = 0;
 static char **g_argv = NULL;
 
@@ -861,8 +858,10 @@ void vw_shutdown(void) {
     }
 }
 
-int main(int argc, char **argv) {
+/* glibc passes the process arguments to ELF constructors. */
+__attribute__((constructor))
+static void capture_args(int argc, char **argv, char **envp) {
+    (void)envp;
     g_argc = argc;
     g_argv = argv;
-    return wind_main();
 }

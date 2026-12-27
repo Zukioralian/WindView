@@ -1,5 +1,5 @@
 // Обработка событий клавиатуры, мыши, трея и GStreamer.
-c.import <windview>
+use windview
 use state
 use player
 

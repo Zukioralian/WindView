@@ -1,0 +1,63 @@
+schema = 2
+[package]
+name = "windview"
+type = "native"
+
+[native]
+schema = 1
+mode = "manual"
+headers = ["windview.h"]
+functions = [
+  {name="vw_boot", symbol="vw_boot", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_pump", symbol="vw_pump", params=[], result="int"},
+  {name="vw_shot", symbol="vw_shot", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_event_arg", symbol="vw_event_arg", params=[], result="int"},
+  {name="vw_event_arg2", symbol="vw_event_arg2", params=[], result="int"},
+  {name="vw_shutdown", symbol="vw_shutdown", params=[], result="void"},
+  {name="vw_argc", symbol="vw_argc", params=[], result="int"},
+  {name="vw_arg", symbol="vw_arg", params=["int"], result="const char*", result_policy="copy_cstr"},
+  {name="vw_is_image", symbol="vw_is_image", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_is_video", symbol="vw_is_video", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_scan", symbol="vw_scan", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_list", symbol="vw_list", params=["int"], result="const char*", result_policy="copy_cstr"},
+  {name="vw_find", symbol="vw_find", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_dir", symbol="vw_dir", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_base", symbol="vw_base", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_canon", symbol="vw_canon", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_show_image", symbol="vw_show_image", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_play", symbol="vw_play", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_toggle", symbol="vw_toggle", params=[], result="void"},
+  {name="vw_seek_frac", symbol="vw_seek_frac", params=["double"], result="void"},
+  {name="vw_seek_ms", symbol="vw_seek_ms", params=["int"], result="void"},
+  {name="vw_position", symbol="vw_position", params=[], result="int"},
+  {name="vw_duration", symbol="vw_duration", params=[], result="int"},
+  {name="vw_playing", symbol="vw_playing", params=[], result="int"},
+  {name="vw_mode", symbol="vw_mode", params=[], result="int"},
+  {name="vw_set_volume", symbol="vw_set_volume", params=["int"], result="void"},
+  {name="vw_volume", symbol="vw_volume", params=[], result="int"},
+  {name="vw_set_rate", symbol="vw_set_rate", params=["double"], result="void"},
+  {name="vw_set_resume", symbol="vw_set_resume", params=["int"], result="void"},
+  {name="vw_find_sub", symbol="vw_find_sub", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_set_sub", symbol="vw_set_sub", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_state_file", symbol="vw_state_file", params=[], result="const char*", result_policy="copy_cstr"},
+  {name="vw_set_title", symbol="vw_set_title", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_set_open_dir", symbol="vw_set_open_dir", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_is_dir", symbol="vw_is_dir", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_set_zoom", symbol="vw_set_zoom", params=["double"], result="void"},
+  {name="vw_pan", symbol="vw_pan", params=["int", "int"], result="void"},
+  {name="vw_rotate", symbol="vw_rotate", params=["int"], result="void"},
+  {name="vw_reset_view", symbol="vw_reset_view", params=[], result="void"},
+  {name="vw_set_tray", symbol="vw_set_tray", params=["int"], result="void"},
+  {name="vw_hud", symbol="vw_hud", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_time", symbol="vw_time", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_set_slider", symbol="vw_set_slider", params=["int"], result="void"},
+  {name="vw_fs", symbol="vw_fs", params=[], result="void"},
+  {name="vw_open_dialog", symbol="vw_open_dialog", params=[], result="int"},
+  {name="vw_selected", symbol="vw_selected", params=[], result="const char*", result_policy="copy_cstr"},
+]
+
+[[native.providers]]
+target = "x86_64-linux-gnu"
+kind = "static"
+files = [{role="archive", path="lib/libwindview.a", sha256="@SHA256@"}]
+libraries = ["gtk-3", "gdk-3", "cairo", "gdk_pixbuf-2.0", "gio-2.0", "gstvideo-1.0", "gstbase-1.0", "gstreamer-1.0", "gobject-2.0", "glib-2.0", "m"]
