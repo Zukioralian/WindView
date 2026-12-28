@@ -1,3 +1,5 @@
+[English](README.en.md)
+
 # WindView
 
 Просмотрщик фото и видео на Wind, GTK3 и GStreamer.
