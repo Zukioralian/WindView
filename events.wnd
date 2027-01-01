@@ -49,7 +49,7 @@ func.handle_gtk(int.ev) -> void {
         } else if k == 109 {            // 'm'
             mute()
             touch()
-        } else if k == 91 || k == 93 {   // '[' / ']' — скорость видео
+        } else if k == 91 || k == 93 {   // '[' / ']' - скорость видео
             if k == 91 {
                 rate_by(-1)
             } else {
@@ -72,7 +72,7 @@ func.handle_gtk(int.ev) -> void {
                 windview.vw_rotate(-1)
             }
             touch()
-        } else if k == 65307 {          // Escape — выход
+        } else if k == 65307 {          // Escape - выход
             g_quit = 1
             return
         }

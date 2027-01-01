@@ -1,4 +1,4 @@
-// WindView — лёгкий просмотрщик фото и видео на Wind, wind-gtk и GStreamer.
+// WindView - лёгкий просмотрщик фото и видео на Wind, wind-gtk и GStreamer.
 use wind_gtk
 use gtk
 use windview
