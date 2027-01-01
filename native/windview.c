@@ -384,7 +384,6 @@ static int classify_load(const char *path) {
         return 1;
     } else if (is_video_ext(path)) {
         if (!ensure_pipeline()) return 0;
-        apply_suburi();
         g_resume_done = FALSE;
         g_rate_applied = (g_rate == 1.0);
         gchar *abs = abs_path(path);
@@ -397,6 +396,9 @@ static int classify_load(const char *path) {
         gst_element_set_state(g_pipeline, GST_STATE_NULL);
         g_object_set(g_pipeline, "uri", uri, NULL);
         g_free(uri);
+        /* After the uri: setting a new uri makes playbin drop the
+           subtitle uri set before it. */
+        apply_suburi();
         g_mode = WV_VIDEO;
         if (g_video_box) gtk_widget_show_all(g_video_box);
         if (g_image_da) gtk_widget_hide(g_image_da);

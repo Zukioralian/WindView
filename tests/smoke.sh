@@ -27,7 +27,13 @@ png = (b'\x89PNG\r\n\x1a\n'
        + chunk(b'IHDR', struct.pack('>IIBBBBB', 64, 48, 8, 2, 0, 0, 0))
        + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b''))
 open(work + '/pic.png', 'wb').write(png)
-open(work + '/clip.srt', 'w').write('1\n00:00:00,000 --> 00:00:02,000\nhello\n')
+# A one-cue .srt is too small for GStreamer's typefind, so write
+# enough cues for subparse to be picked up.
+with open(work + '/clip.srt', 'w') as f:
+    for i in range(60):
+        text = 'hello subtitles' if i < 5 else 'line %d' % (i + 1)
+        f.write('%d\n00:%02d:%02d,000 --> 00:%02d:%02d,900\n%s\n\n'
+                % (i + 1, i // 60, i % 60, i // 60, i % 60, text))
 open(work + '/broken.mp4', 'wb').write(b'not a video')
 PY
 
