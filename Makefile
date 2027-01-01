@@ -4,7 +4,7 @@ WIND_GTK_DIR ?= ../wind-gtk
 PKGS = gtk+-3.0 gstreamer-1.0
 CFLAGS ?= -O2 -Wall -Wextra
 
-.PHONY: all package check clean
+.PHONY: all package check smoke clean
 all: windview
 
 package: .build/package/wind.toml
@@ -31,6 +31,10 @@ wind.lock: .build/package/wind.toml $(WIND_GTK_DIR)/.build/package/wind.toml
 
 check: wind.lock
 	$(WIND) check main.wnd
+
+# C smoke test under Xvfb; does not need the Wind compiler.
+smoke:
+	WIND_GTK_DIR=$(WIND_GTK_DIR) ./tests/smoke.sh
 
 windview: $(wildcard *.wnd) wind.lock
 	cd .build && $(if $(findstring /,$(WIND)),$(abspath $(WIND)),$(WIND)) build ../main.wnd
