@@ -1,5 +1,6 @@
 WIND ?= $(if $(wildcard ../bin/wind),../bin/wind,wind)
 WNDPKG ?= $(if $(wildcard ../bin/wndpkg),../bin/wndpkg,wndpkg)
+WIND_GTK_DIR ?= ../wind-gtk
 PKGS = gtk+-3.0 gstreamer-1.0
 CFLAGS ?= -O2 -Wall -Wextra
 
@@ -14,12 +15,18 @@ package: .build/package/wind.toml
 	cp .build/libwindview.a .build/package/lib/
 	sed "s/@SHA256@/$$(sha256sum .build/libwindview.a | cut -d' ' -f1)/" $< > $@
 
-wind.lock: .build/package/wind.toml
+# The UI is built on wind-gtk; its package comes from a sibling
+# checkout (override with WIND_GTK_DIR=path).
+$(WIND_GTK_DIR)/.build/package/wind.toml:
+	$(MAKE) -C $(WIND_GTK_DIR) package
+
+wind.lock: .build/package/wind.toml $(WIND_GTK_DIR)/.build/package/wind.toml
 	@mkdir -p .build/env
 	# Keep wndpkg from resolving the previous lock in the parent project.
 	@touch .build/env/wind.toml
 	@rm -f .build/env/wind.lock
 	cd .build/env && $(if $(findstring /,$(WNDPKG)),$(abspath $(WNDPKG)),$(WNDPKG)) install --offline --local ../package
+	cd .build/env && $(if $(findstring /,$(WNDPKG)),$(abspath $(WNDPKG)),$(WNDPKG)) install --offline --local $(abspath $(WIND_GTK_DIR)/.build/package)
 	mv .build/env/wind.lock $@
 
 check: wind.lock

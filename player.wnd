@@ -1,18 +1,13 @@
 // Управление воспроизведением, навигацией, масштабом и HUD.
+use wind_gtk
 use windview
 use state
 use storage
-
-func.show_error(str.msg) -> void {
-    g_error = msg
-    g_error_ticks = 250
-    windview.vw_hud(msg)
-    touch()
-}
+use ui
 
 func.touch() -> void {
     g_ticks = 0
-    windview.vw_set_tray(1)
+    tray_show(1)
 }
 
 func.pad2(int.v) -> str {
@@ -96,8 +91,15 @@ func.load_file(str.path) -> void {
     g_zoom = 1.0
     windview.vw_set_zoom(1.0)
     windview.vw_set_volume(g_vol)
-    windview.vw_set_slider(0)
-    windview.vw_time("00:00 / 00:00")
+    wind_gtk.wg_slider_set(g_slider, 0)
+    wind_gtk.wg_label_set(g_time, "00:00 / 00:00")
+    if g_mode == 1 {
+        wind_gtk.wg_show(g_slider)
+        wind_gtk.wg_show(g_time)
+    } else {
+        wind_gtk.wg_hide(g_slider)
+        wind_gtk.wg_hide(g_time)
+    }
     state_save()
     touch()
 }
@@ -202,11 +204,16 @@ func.seek_frac(frac.f) -> void {
 }
 
 func.toggle_fs() -> void {
-    windview.vw_fs()
+    if g_fs == 1 {
+        g_fs = 0
+    } else {
+        g_fs = 1
+    }
+    wind_gtk.wg_window_fullscreen(g_win, g_fs)
 }
 
 func.open_dialog() -> void {
-    windview.vw_open_dialog()
+    wind_gtk.wg_open_file_dialog(g_win, "Открыть")
 }
 
 func.finish_media() -> void {
@@ -241,21 +248,21 @@ func.update_hud() -> void {
     }
     if g_error_ticks > 0 {
         g_error_ticks = g_error_ticks - 1
-        windview.vw_hud(g_error)
+        wind_gtk.wg_label_set(g_hud, g_error)
     } else {
-        windview.vw_hud(text)
+        wind_gtk.wg_label_set(g_hud, text)
     }
     if g_current == "" {
-        windview.vw_set_title("WindView")
+        wind_gtk.wg_window_title(g_win, "WindView")
     } else if g_mode == 1 {
-        windview.vw_set_title("WindView - " + windview.vw_base(g_current) + "  " + rt)
+        wind_gtk.wg_window_title(g_win, "WindView - " + windview.vw_base(g_current) + "  " + rt)
     } else {
-        windview.vw_set_title("WindView - " + windview.vw_base(g_current))
+        wind_gtk.wg_window_title(g_win, "WindView - " + windview.vw_base(g_current))
     }
     if g_mode == 1 {
         int.dur = windview.vw_duration()
         int.pos = windview.vw_position()
-        windview.vw_time(ms_text(pos) + " / " + ms_text(dur))
+        wind_gtk.wg_label_set(g_time, ms_text(pos) + " / " + ms_text(dur))
         if dur > 0 {
             int.sl = pos * 1000 / dur
             if sl < 0 {
@@ -264,15 +271,25 @@ func.update_hud() -> void {
             if sl > 1000 {
                 sl = 1000
             }
-            windview.vw_set_slider(sl)
+            if g_scrub == 0 {
+                wind_gtk.wg_slider_set(g_slider, sl)
+            }
         }
     }
 }
 
 func.tick_hide() -> void {
+    if g_scrub == 1 {
+        if g_scrub_wait > 0 {
+            g_scrub_wait = g_scrub_wait - 1
+        } else {
+            seek_frac(frac(g_scrub_target) / 1000.0)
+            g_scrub = 0
+        }
+    }
     g_ticks = g_ticks + 1
     if g_ticks > 120 && g_error_ticks == 0 {
-        windview.vw_set_tray(0)
+        tray_show(0)
     }
     if g_ticks > 400 {
         g_ticks = 400

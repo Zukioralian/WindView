@@ -1,11 +1,16 @@
-// Обработка событий клавиатуры, мыши, трея и GStreamer.
+// События wind-gtk (клавиши, трей, слайдер, колесо, диалог) и
+// события медиаповерхности от нативного моста (клик и drag по
+// фото/видео, конец и ошибка воспроизведения, drop файла).
+use wind_gtk
+use gtk
 use windview
 use state
 use player
+use ui
 
-func.handle(int.ev) -> void {
-    if ev == EV_KEY {
-        int.k = windview.vw_event_arg()
+func.handle_gtk(int.ev) -> void {
+    if ev == GTK_EV_KEY {
+        int.k = wind_gtk.wg_ev_arg()
         if k == 32 || k == 65293 {      // пробел / Enter
             toggle_play()
             touch()
@@ -73,15 +78,33 @@ func.handle(int.ev) -> void {
         }
         return
     }
-    if ev == EV_CLICK {
-        if g_mode == 1 && windview.vw_event_arg() == 1 {
+    if ev == GTK_EV_CLICK {
+        int.id = wind_gtk.wg_ev_arg()
+        if id == g_btn_open {
+            open_dialog()
+        } else if id == g_btn_prev {
+            navigate(-1)
+        } else if id == g_btn_play {
             toggle_play()
+        } else if id == g_btn_next {
+            navigate(1)
+        } else if id == g_btn_fs {
+            toggle_fs()
         }
         touch()
         return
     }
-    if ev == EV_WHEEL {
-        if windview.vw_event_arg() > 0 {
+    if ev == GTK_EV_SLIDER {
+        // Не seek на каждое движение: цель запоминается, seek уходит
+        // из tick_hide, а HUD не затирает ручку, пока идёт скраббинг.
+        g_scrub_target = wind_gtk.wg_ev_arg2()
+        g_scrub = 1
+        g_scrub_wait = 3
+        touch()
+        return
+    }
+    if ev == GTK_EV_SCROLL {
+        if wind_gtk.wg_ev_arg() > 0 {
             zoom_by(1)
         } else {
             zoom_by(-1)
@@ -89,40 +112,35 @@ func.handle(int.ev) -> void {
         touch()
         return
     }
-    if ev == EV_DRAG {
+    if ev == GTK_EV_FILE {
+        load_file(wind_gtk.wg_selected_file())
+        return
+    }
+}
+
+func.handle_media(int.ev) -> void {
+    if ev == MV_CLICK {
+        if g_mode == 1 && windview.vw_event_arg() == 1 {
+            toggle_play()
+        }
+        touch()
+        return
+    }
+    if ev == MV_DRAG {
         if g_mode == 0 {
             windview.vw_pan(windview.vw_event_arg(), windview.vw_event_arg2())
         }
         touch()
         return
     }
-    if ev == EV_TRAY {
-        int.a = windview.vw_event_arg()
-        if a == TRAY_OPEN {
-            open_dialog()
-        } else if a == TRAY_PREV {
-            navigate(-1)
-        } else if a == TRAY_PLAY {
-            toggle_play()
-        } else if a == TRAY_NEXT {
-            navigate(1)
-        } else if a == TRAY_FS {
-            toggle_fs()
-        } else if a >= 1000 {
-            frac.f = frac(a - 1000) / 1000.0
-            seek_frac(f)
-        }
-        touch()
-        return
-    }
-    if ev == EV_MEDIA_END {
+    if ev == MV_MEDIA_END {
         if g_mode == 1 {
             finish_media()
         }
         touch()
         return
     }
-    if ev == EV_MEDIA_ERR {
+    if ev == MV_MEDIA_ERR {
         str.detail = windview.vw_last_error()
         if detail != "" {
             show_error("не удалось воспроизвести файл: " + detail)
@@ -131,11 +149,11 @@ func.handle(int.ev) -> void {
         }
         return
     }
-    if ev == EV_FILE {
-        load_file(windview.vw_selected())
+    if ev == MV_FILE {
+        load_file(windview.vw_dropped())
         return
     }
-    if ev == EV_MOTION {
+    if ev == MV_MOTION {
         if windview.vw_event_arg() == 1 {
             touch()
         }

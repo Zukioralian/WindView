@@ -26,21 +26,28 @@ global str.list.g_saved_paths = []
 global frac.list.g_saved_pos = []
 global str.g_state_file = ""
 
-// события (зеркала windview.h)
-global int.EV_QUIT      = 1
-global int.EV_KEY       = 2
-global int.EV_CLICK     = 3
-global int.EV_WHEEL     = 4
-global int.EV_DRAG      = 5
-global int.EV_TRAY      = 6
-global int.EV_MEDIA_END = 7
-global int.EV_MEDIA_ERR = 8
-global int.EV_FILE      = 9
-global int.EV_MOTION    = 10
+// события медиаповерхности (зеркала windview.h), остальные даёт wind-gtk
+global int.MV_CLICK     = 3
+global int.MV_DRAG      = 5
+global int.MV_MEDIA_END = 7
+global int.MV_MEDIA_ERR = 8
+global int.MV_FILE      = 9
+global int.MV_MOTION    = 10
 
-// кнопки трая
-global int.TRAY_OPEN = 1
-global int.TRAY_PREV = 2
-global int.TRAY_PLAY = 3
-global int.TRAY_NEXT = 4
-global int.TRAY_FS   = 5
+// виджеты wind-gtk
+global int.g_win = 0
+global int.g_hud = 0
+global int.g_tray = 0
+global int.g_slider = 0
+global int.g_time = 0
+global int.g_btn_open = 0
+global int.g_btn_prev = 0
+global int.g_btn_play = 0
+global int.g_btn_next = 0
+global int.g_btn_fs = 0
+global int.g_fs = 0
+
+// скраббинг слайдера: цель и пауза перед следующим seek
+global int.g_scrub = 0
+global int.g_scrub_target = 0
+global int.g_scrub_wait = 0

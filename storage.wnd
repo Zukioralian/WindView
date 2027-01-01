@@ -1,6 +1,7 @@
 // Сохранение позиций видео и последней папки в state.json.
 use windview
 use state
+use ui
 
 func.esc_json(str.s) -> str {
     str.out = ""
@@ -80,9 +81,7 @@ func.state_save() -> void {
         out = out + "{\"path\":\"" + esc_json(g_saved_paths[i]) + "\",\"pos\":" + str(g_saved_pos[i]) + "}"
     }
     out = out + "]}"
-    try {
-        file.write(g_state_file, out)
-    } catch err {
-        windview.vw_hud("не удалось сохранить состояние")
+    if windview.vw_write_atomic(g_state_file, out) == 0 {
+        show_error("не удалось сохранить состояние")
     }
 }

@@ -8,8 +8,12 @@ schema = 1
 mode = "manual"
 headers = ["windview.h"]
 functions = [
-  {name="vw_boot", symbol="vw_boot", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
-  {name="vw_pump", symbol="vw_pump", params=[], result="int"},
+  {name="vw_init_media", symbol="vw_init_media", params=[], result="void"},
+  {name="vw_attach_stage", symbol="vw_attach_stage", params=[], result="int"},
+  {name="vw_media_show", symbol="vw_media_show", params=[], result="void"},
+  {name="vw_media_pump", symbol="vw_media_pump", params=[], result="int"},
+  {name="vw_dropped", symbol="vw_dropped", params=[], result="const char*", result_policy="copy_cstr"},
+  {name="vw_write_atomic", symbol="vw_write_atomic", params=["const char*", "const char*"], result="int", args=[{index=1, policy="borrow_cstr"}, {index=2, policy="borrow_cstr"}]},
   {name="vw_shot", symbol="vw_shot", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
   {name="vw_last_error", symbol="vw_last_error", params=[], result="const char*", result_policy="copy_cstr"},
   {name="vw_video_sink", symbol="vw_video_sink", params=[], result="const char*", result_policy="copy_cstr"},
@@ -42,20 +46,11 @@ functions = [
   {name="vw_find_sub", symbol="vw_find_sub", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}]},
   {name="vw_set_sub", symbol="vw_set_sub", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
   {name="vw_state_file", symbol="vw_state_file", params=[], result="const char*", result_policy="copy_cstr"},
-  {name="vw_set_title", symbol="vw_set_title", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
-  {name="vw_set_open_dir", symbol="vw_set_open_dir", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
   {name="vw_is_dir", symbol="vw_is_dir", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
   {name="vw_set_zoom", symbol="vw_set_zoom", params=["double"], result="void"},
   {name="vw_pan", symbol="vw_pan", params=["int", "int"], result="void"},
   {name="vw_rotate", symbol="vw_rotate", params=["int"], result="void"},
   {name="vw_reset_view", symbol="vw_reset_view", params=[], result="void"},
-  {name="vw_set_tray", symbol="vw_set_tray", params=["int"], result="void"},
-  {name="vw_hud", symbol="vw_hud", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
-  {name="vw_time", symbol="vw_time", params=["const char*"], result="void", args=[{index=1, policy="borrow_cstr"}]},
-  {name="vw_set_slider", symbol="vw_set_slider", params=["int"], result="void"},
-  {name="vw_fs", symbol="vw_fs", params=[], result="void"},
-  {name="vw_open_dialog", symbol="vw_open_dialog", params=[], result="int"},
-  {name="vw_selected", symbol="vw_selected", params=[], result="const char*", result_policy="copy_cstr"},
 ]
 
 [[native.providers]]

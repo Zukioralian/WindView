@@ -1,7 +1,10 @@
-// WindView — лёгкий просмотрщик фото и видео на Wind + GTK3 + GStreamer.
+// WindView — лёгкий просмотрщик фото и видео на Wind, wind-gtk и GStreamer.
+use wind_gtk
+use gtk
 use windview
 use state
 use storage
+use ui
 use player
 use events
 
@@ -40,30 +43,43 @@ func.open_start(str.path) -> void {
 }
 
 func.wv_main() {
-    windview.vw_boot("WindView")
+    wind_gtk.wg_init()
+    windview.vw_init_media()
+    int.attached = build_ui()
     state_load()
     str.path = parse_args()
     windview.vw_set_volume(g_vol)
-    windview.vw_set_tray(1)
-    windview.vw_set_open_dir(g_saved_folder)
+    tray_show(1)
+    if attached == 0 {
+        str.detail = windview.vw_last_error()
+        if detail != "" {
+            show_error("медиаповерхность недоступна: " + detail)
+        } else {
+            show_error("медиаповерхность недоступна")
+        }
+    }
 
     if path != "" {
         open_start(path)
     } else if g_saved_folder != "" && windview.vw_is_dir(g_saved_folder) == 1 && windview.vw_scan(g_saved_folder) > 0 {
         load_file(windview.vw_list(0))
     } else {
-        windview.vw_open_dialog()
+        open_dialog()
     }
 
     int.running = 1
     while running == 1 && g_quit == 0 {
-        int.ev = windview.vw_pump()
-        if ev == EV_QUIT {
+        int.ev = wind_gtk.wg_pump()
+        if ev == GTK_EV_QUIT {
             running = 0
             break
         }
         if ev != 0 {
-            handle(ev)
+            handle_gtk(ev)
+        }
+        int.mev = windview.vw_media_pump()
+        if mev != 0 {
+            handle_media(mev)
         }
         update_hud()
         tick_hide()

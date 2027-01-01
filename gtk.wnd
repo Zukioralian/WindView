@@ -1,0 +1,26 @@
+// wind-gtk: удобные константы и обёртки для Wind.
+use wind_gtk
+
+global int.GTK_EV_NONE   = 0
+global int.GTK_EV_QUIT   = 1
+global int.GTK_EV_CLICK  = 2
+global int.GTK_EV_KEY    = 3
+global int.GTK_EV_SLIDER = 4
+global int.GTK_EV_FILE   = 5
+global int.GTK_EV_MOUSE  = 6
+global int.GTK_EV_SCROLL = 7
+global int.GTK_EV_COMBO  = 8
+global int.GTK_EV_LIST   = 9
+global int.GTK_EV_MENU   = 10
+
+global int.GTK_ICON_SIZE_MENU          = 1
+global int.GTK_ICON_SIZE_SMALL_TOOLBAR = 2
+global int.GTK_ICON_SIZE_LARGE_TOOLBAR = 3
+global int.GTK_ICON_SIZE_BUTTON        = 4
+global int.GTK_ICON_SIZE_DND           = 5
+global int.GTK_ICON_SIZE_DIALOG        = 6
+
+global int.GTK_ALIGN_FILL   = 0
+global int.GTK_ALIGN_START  = 1
+global int.GTK_ALIGN_END    = 2
+global int.GTK_ALIGN_CENTER = 3

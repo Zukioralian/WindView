@@ -1,0 +1,84 @@
+// Окно, HUD и трей на wind-gtk. Медиаповерхность (фото и виджет
+// gtksink) wind-gtk не умеет, её добавляет нативный мост в overlay
+// с именем wv-stage, а весь хром вокруг неё строится здесь.
+use wind_gtk
+use gtk
+use windview
+use state
+
+func.build_ui() -> int {
+    g_win = wind_gtk.wg_window("WindView", 900, 560)
+    int.overlay = wind_gtk.wg_overlay()
+    int.stage = wind_gtk.wg_box(0, 0)
+    wind_gtk.wg_set_size(stage, 900, 560)
+    wind_gtk.wg_set_child(overlay, stage)
+    wind_gtk.wg_set_child(g_win, overlay)
+    wind_gtk.wg_set_name(overlay, "wv-stage")
+
+    int.attached = windview.vw_attach_stage()
+
+    g_hud = wind_gtk.wg_label("")
+    wind_gtk.wg_set_align(g_hud, GTK_ALIGN_START, GTK_ALIGN_START)
+    wind_gtk.wg_set_margin(g_hud, 8, 0, 10, 0)
+    wind_gtk.wg_set_name(g_hud, "wv-hud")
+    wind_gtk.wg_overlay_add(overlay, g_hud, 1)
+
+    g_tray = wind_gtk.wg_box(1, 5)
+    wind_gtk.wg_set_align(g_tray, GTK_ALIGN_CENTER, GTK_ALIGN_END)
+    wind_gtk.wg_set_margin(g_tray, 0, 8, 0, 0)
+    wind_gtk.wg_set_name(g_tray, "wv-tray")
+    wind_gtk.wg_overlay_add(overlay, g_tray, 0)
+
+    g_btn_open = wind_gtk.wg_icon_button("document-open-symbolic")
+    g_btn_prev = wind_gtk.wg_icon_button("media-skip-backward-symbolic")
+    g_btn_play = wind_gtk.wg_icon_button("media-playback-start-symbolic")
+    g_btn_next = wind_gtk.wg_icon_button("media-skip-forward-symbolic")
+    wind_gtk.wg_box_pack(g_tray, g_btn_open, 0, 0, 0)
+    wind_gtk.wg_box_pack(g_tray, g_btn_prev, 0, 0, 0)
+    wind_gtk.wg_box_pack(g_tray, g_btn_play, 0, 0, 0)
+    wind_gtk.wg_box_pack(g_tray, g_btn_next, 0, 0, 0)
+
+    g_slider = wind_gtk.wg_slider(0, 1000, 1)
+    wind_gtk.wg_set_size(g_slider, 220, -1)
+    wind_gtk.wg_box_pack(g_tray, g_slider, 0, 0, 0)
+
+    g_time = wind_gtk.wg_label("00:00 / 00:00")
+    wind_gtk.wg_set_name(g_time, "wv-time")
+    wind_gtk.wg_box_pack(g_tray, g_time, 0, 0, 0)
+
+    g_btn_fs = wind_gtk.wg_icon_button("view-fullscreen-symbolic")
+    wind_gtk.wg_box_pack(g_tray, g_btn_fs, 0, 0, 0)
+
+    wind_gtk.wg_css("window { background-color: #0d0d0d; }" +
+        "#wv-tray { background-color: rgba(22,22,24,0.86); border-radius: 10px; padding: 6px 10px; }" +
+        "#wv-tray button { transition: background-color 150ms ease; border-radius: 6px; }" +
+        "#wv-tray button:hover { background-color: rgba(255,255,255,0.14); }" +
+        "#wv-tray button:active { background-color: rgba(255,255,255,0.24); }" +
+        "#wv-hud { color: rgba(255,255,255,0.92); font-size: 13px; background-color: rgba(0,0,0,0.55); border-radius: 5px; padding: 4px 8px; }" +
+        "#wv-time { color: rgba(255,255,255,0.85); font-size: 12px; }" +
+        "scale trough { min-height: 4px; }")
+
+    wind_gtk.wg_show_all(g_win)
+    windview.vw_media_show()
+    wind_gtk.wg_hide(g_slider)
+    wind_gtk.wg_hide(g_time)
+    return attached
+}
+
+func.tray_show(int.on) -> void {
+    if on == 1 {
+        wind_gtk.wg_show(g_tray)
+        wind_gtk.wg_show(g_hud)
+    } else {
+        wind_gtk.wg_hide(g_tray)
+        wind_gtk.wg_hide(g_hud)
+    }
+}
+
+func.show_error(str.msg) -> void {
+    g_error = msg
+    g_error_ticks = 250
+    g_ticks = 0
+    wind_gtk.wg_label_set(g_hud, msg)
+    tray_show(1)
+}
