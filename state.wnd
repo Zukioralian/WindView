@@ -14,6 +14,8 @@ global int.g_ticks = 0
 global int.g_save_ticks = 0
 global int.g_eos = 0
 global frac.g_zoom = 1.0
+global str.g_error = ""        // текст ошибки, HUD его не затирает
+global int.g_error_ticks = 0   // сколько ещё держать ошибку на экране
 
 // скорость воспроизведения
 global frac.list.g_rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]

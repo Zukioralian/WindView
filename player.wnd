@@ -3,6 +3,13 @@ use windview
 use state
 use storage
 
+func.show_error(str.msg) -> void {
+    g_error = msg
+    g_error_ticks = 250
+    windview.vw_hud(msg)
+    touch()
+}
+
 func.touch() -> void {
     g_ticks = 0
     windview.vw_set_tray(1)
@@ -67,9 +74,16 @@ func.load_file(str.path) -> void {
         }
     }
     if ok == false {
-        windview.vw_hud("не удалось открыть файл")
+        str.detail = windview.vw_last_error()
+        if detail != "" {
+            show_error("не удалось открыть файл: " + detail)
+        } else {
+            show_error("не удалось открыть файл")
+        }
         return
     }
+    g_error = ""
+    g_error_ticks = 0
     g_current = canon
     g_dir = windview.vw_dir(canon)
     g_count = windview.vw_scan(g_dir)
@@ -225,7 +239,12 @@ func.update_hud() -> void {
             text = text + "  [MUTE]"
         }
     }
-    windview.vw_hud(text)
+    if g_error_ticks > 0 {
+        g_error_ticks = g_error_ticks - 1
+        windview.vw_hud(g_error)
+    } else {
+        windview.vw_hud(text)
+    }
     if g_current == "" {
         windview.vw_set_title("WindView")
     } else if g_mode == 1 {
@@ -252,7 +271,7 @@ func.update_hud() -> void {
 
 func.tick_hide() -> void {
     g_ticks = g_ticks + 1
-    if g_ticks > 120 {
+    if g_ticks > 120 && g_error_ticks == 0 {
         windview.vw_set_tray(0)
     }
     if g_ticks > 400 {

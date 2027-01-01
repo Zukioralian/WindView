@@ -29,10 +29,10 @@ func.handle(int.ev) -> void {
         } else if k == 65364 {          // Down
             vol_by(-5)
             touch()
-        } else if k == 61 || k == 65451 { // '=' / '+'
+        } else if k == 43 || k == 61 || k == 65451 { // '+' / '=' / KP_Add
             zoom_by(1)
             touch()
-        } else if k == 65453 {          // '-'
+        } else if k == 45 || k == 65453 { // '-' / KP_Subtract
             zoom_by(-1)
             touch()
         } else if k == 102 {            // 'f'
@@ -123,8 +123,12 @@ func.handle(int.ev) -> void {
         return
     }
     if ev == EV_MEDIA_ERR {
-        windview.vw_hud("не удалось воспроизвести файл")
-        touch()
+        str.detail = windview.vw_last_error()
+        if detail != "" {
+            show_error("не удалось воспроизвести файл: " + detail)
+        } else {
+            show_error("не удалось воспроизвести файл")
+        }
         return
     }
     if ev == EV_FILE {

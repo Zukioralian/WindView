@@ -32,7 +32,7 @@ func.open_start(str.path) -> void {
         if n > 0 {
             load_file(windview.vw_list(0))
         } else {
-            windview.vw_hud("в папке нет фото и видео")
+            show_error("в папке нет фото и видео")
         }
         return
     }
