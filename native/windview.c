@@ -2,10 +2,8 @@
 #include "windview.h"
 
 #include <gtk/gtk.h>
-#include <gdk/gdkx.h>
 #include <glib/gstdio.h>
 #include <gst/gst.h>
-#include <gst/video/videooverlay.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,7 +13,9 @@
 
 
 /* ---------- globals ---------- */
-static GtkWidget *g_window, *g_image_da, *g_video_da, *g_tray, *g_hud, *g_time, *g_slider;
+static GtkWidget *g_window, *g_image_da, *g_video_box, *g_video_widget, *g_tray, *g_hud, *g_time, *g_slider;
+static char *g_last_error = NULL;
+static char g_sink_name[64] = "";
 static GstElement *g_pipeline;
 static GdkPixbuf *g_pixbuf;
 static int g_mode = WV_IMAGE;
@@ -63,7 +63,8 @@ static void push_ev(int code, int a0, int a1) {
 }
 
 /* ---------- forward declarations ---------- */
-static void set_overlay_geometry(void);
+static int ensure_pipeline(void);
+static void set_error(const char *msg);
 static GtkWidget *icon_button(const char *name, int action);
 static void apply_suburi(void);
 static int rate_seek(void);
@@ -150,28 +151,12 @@ static gboolean bus_msg(GstBus *bus, GstMessage *m, gpointer data) {
         gst_message_parse_error(m, &err, NULL);
         if (err) {
             fprintf(stderr, "WindView: %s\n", err->message);
+            set_error(err->message);
             g_error_free(err);
         }
         push_ev(EV_MEDIA_ERR, 0, 0);
     }
     return TRUE;
-}
-
-static void set_overlay_geometry(void) {
-    if (!g_pipeline || !g_video_da || !gtk_widget_get_window(g_video_da)) return;
-    GstElement *sink = NULL;
-    g_object_get(g_pipeline, "video-sink", &sink, NULL);
-    if (!sink) return;
-    GstVideoOverlay *ov = GST_VIDEO_OVERLAY(sink);
-    gint w = gtk_widget_get_allocated_width(g_video_da);
-    gint h = gtk_widget_get_allocated_height(g_video_da);
-    if (w > 0 && h > 0) {
-        gst_video_overlay_set_render_rectangle(ov, 0, 0, w, h);
-        gst_video_overlay_expose(ov);
-    }
-    gulong xid = GDK_WINDOW_XID(gtk_widget_get_window(g_video_da));
-    if (xid) gst_video_overlay_set_window_handle(ov, xid);
-    gst_object_unref(sink);
 }
 
 static gboolean draw_image(GtkWidget *w, cairo_t *cr, gpointer data) {
@@ -198,13 +183,6 @@ static gboolean draw_image(GtkWidget *w, cairo_t *cr, gpointer data) {
     gdk_cairo_set_source_pixbuf(cr, g_pixbuf, 0, 0);
     cairo_paint(cr);
     cairo_restore(cr);
-    return FALSE;
-}
-
-static gboolean draw_video(GtkWidget *w, cairo_t *cr, gpointer data) {
-    (void)w; (void)data;
-    cairo_set_source_rgb(cr, 0.05, 0.05, 0.05);
-    cairo_paint(cr);
     return FALSE;
 }
 
@@ -266,10 +244,6 @@ static void on_drag_data(GtkWidget *w, GdkDragContext *ctx, gint x, gint y,
 
 /* drag delta tracking */
 static gint g_last_x = 0, g_last_y = 0, g_dragging = 0;
-static void on_size_allocate(GtkWidget *w, GtkAllocation *a, gpointer data) {
-    (void)w; (void)a; (void)data;
-    set_overlay_geometry();
-}
 static gboolean on_press(GtkWidget *w, GdkEventButton *ev, gpointer data) {
     (void)w; (void)data;
     if (ev->button == 1) {
@@ -370,12 +344,73 @@ static void scan_files(const char *dir) {
     if (old) g_strfreev(old);
 }
 
+static void set_error(const char *msg) {
+    g_free(g_last_error);
+    g_last_error = g_strdup(msg && *msg ? msg : "unknown error");
+}
+
+/* Video goes through gtksink: it renders into a GtkWidget, so the same
+   path works on X11 and on Wayland. The old ximagesink needed an XID
+   from gdkx and stayed black in a pure Wayland session. */
+static int ensure_pipeline(void) {
+    if (g_pipeline) return 1;
+    GstElement *playbin = gst_element_factory_make("playbin", "wv-play");
+    if (!playbin) {
+        set_error("playbin not found (gstreamer1.0-plugins-base)");
+        return 0;
+    }
+    GstElement *vsink = gst_element_factory_make("gtksink", "wv-sink");
+    if (!vsink) {
+        set_error("gtksink not found (gstreamer1.0-gtk3)");
+        gst_object_unref(playbin);
+        return 0;
+    }
+    GtkWidget *widget = NULL;
+    g_object_get(vsink, "widget", &widget, NULL);
+    if (!widget) {
+        set_error("gtksink gave no widget");
+        gst_object_unref(vsink);
+        gst_object_unref(playbin);
+        return 0;
+    }
+    g_video_widget = widget;
+    gtk_widget_set_hexpand(g_video_widget, TRUE);
+    gtk_widget_set_vexpand(g_video_widget, TRUE);
+    gtk_widget_set_halign(g_video_widget, GTK_ALIGN_FILL);
+    gtk_widget_set_valign(g_video_widget, GTK_ALIGN_FILL);
+    g_strlcpy(g_sink_name, "gtksink", sizeof g_sink_name);
+    g_object_set(playbin, "video-sink", vsink, NULL);
+    gst_object_unref(vsink);
+    /* Audio is optional: a missing autoaudiosink must not kill video. */
+    GstElement *asink = gst_element_factory_make("autoaudiosink", "wv-audio");
+    if (asink) {
+        g_object_set(playbin, "audio-sink", asink, NULL);
+        gst_object_unref(asink);
+    }
+    g_object_set(playbin, "subtitle-font-desc", "Sans Bold 22", NULL);
+    g_object_set(playbin, "volume", g_volume / 100.0, NULL);
+    GstBus *bus = gst_element_get_bus(playbin);
+    if (bus) {
+        gst_bus_add_watch(bus, bus_msg, NULL);
+        gst_object_unref(bus);
+    }
+    g_pipeline = playbin;
+    g_object_ref_sink(g_pipeline);
+    apply_suburi();
+    return 1;
+}
+
 static int classify_load(const char *path) {
     if (is_image_ext(path)) {
         GError *err = NULL;
         GdkPixbuf *pb = gdk_pixbuf_new_from_file(path, &err);
         if (err || !pb) {
-            if (err) g_clear_error(&err);
+            if (err) {
+                set_error(err->message);
+                g_clear_error(&err);
+            } else {
+                set_error("could not load image");
+            }
             return 0;
         }
         GdkPixbuf *oriented = gdk_pixbuf_apply_embedded_orientation(pb);
@@ -396,46 +431,38 @@ static int classify_load(const char *path) {
         g_pan_y = 0.0;
         g_rot = 0;
         gtk_widget_show(g_image_da);
-        gtk_widget_hide(g_video_da);
+        if (g_video_box) gtk_widget_hide(g_video_box);
         if (g_slider) gtk_widget_hide(g_slider);
         if (g_time) gtk_widget_hide(g_time);
         gtk_widget_queue_draw(g_image_da);
         return 1;
     } else if (is_video_ext(path)) {
-        if (!g_pipeline) {
-            g_pipeline = gst_element_factory_make("playbin", "wv-play");
-            g_object_ref_sink(g_pipeline);
-            GstElement *vsink = gst_element_factory_make("ximagesink", "wv-sink");
-            GstElement *asink = gst_element_factory_make("autoaudiosink", "wv-audio");
-            g_object_set(g_pipeline, "video-sink", vsink, NULL);
-            g_object_set(g_pipeline, "audio-sink", asink, NULL);
-            g_object_set(g_pipeline, "subtitle-font-desc", "Sans Bold 22", NULL);
-            gst_object_unref(vsink);
-            gst_object_unref(asink);
-            GstBus *bus = gst_element_get_bus(g_pipeline);
-            gst_bus_add_watch(bus, bus_msg, NULL);
-            gst_object_unref(bus);
-            apply_suburi();
-        } else {
-            apply_suburi();
-        }
+        if (!ensure_pipeline()) return 0;
+        apply_suburi();
         g_resume_done = FALSE;
         g_rate_applied = (g_rate == 1.0);
         gchar *abs = abs_path(path);
-        gchar *uri = g_filename_to_uri(abs, NULL, NULL);
+        gchar *uri = abs ? g_filename_to_uri(abs, NULL, NULL) : NULL;
         g_free(abs);
-        if (!uri) return 0;
+        if (!uri) {
+            set_error("could not build file URI");
+            return 0;
+        }
+        gst_element_set_state(g_pipeline, GST_STATE_NULL);
         g_object_set(g_pipeline, "uri", uri, NULL);
         g_free(uri);
         g_mode = WV_VIDEO;
-        gtk_widget_show(g_video_da);
+        if (g_video_box) gtk_widget_show_all(g_video_box);
         gtk_widget_hide(g_image_da);
         if (g_slider) gtk_widget_show(g_slider);
         if (g_time) gtk_widget_show(g_time);
-        set_overlay_geometry();
-        gst_element_set_state(g_pipeline, GST_STATE_PLAYING);
+        if (gst_element_set_state(g_pipeline, GST_STATE_PLAYING) == GST_STATE_CHANGE_FAILURE) {
+            set_error("pipeline refused to start");
+            return 0;
+        }
         return 1;
     }
+    set_error("unsupported file type");
     return 0;
 }
 
@@ -463,17 +490,17 @@ int vw_boot(const char *title) {
     gtk_container_add(GTK_CONTAINER(overlay), g_image_da);
     g_signal_connect(g_image_da, "draw", G_CALLBACK(draw_image), NULL);
 
-    g_video_da = gtk_drawing_area_new();
-    gtk_widget_set_hexpand(g_video_da, TRUE);
-    gtk_widget_set_vexpand(g_video_da, TRUE);
-    g_signal_connect(g_video_da, "draw", G_CALLBACK(draw_video), NULL);
-    g_signal_connect(g_video_da, "size-allocate", G_CALLBACK(on_size_allocate), NULL);
-    gtk_overlay_add_overlay(GTK_OVERLAY(overlay), g_video_da);
+    ensure_pipeline();
+    g_video_box = gtk_event_box_new();
+    gtk_widget_set_hexpand(g_video_box, TRUE);
+    gtk_widget_set_vexpand(g_video_box, TRUE);
+    if (g_video_widget) gtk_container_add(GTK_CONTAINER(g_video_box), g_video_widget);
+    gtk_overlay_add_overlay(GTK_OVERLAY(overlay), g_video_box);
 
     gtk_widget_add_events(g_image_da, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
                                         GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK |
                                         GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK);
-    gtk_widget_add_events(g_video_da, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
+    gtk_widget_add_events(g_video_box, GDK_BUTTON_PRESS_MASK | GDK_BUTTON_RELEASE_MASK |
                                         GDK_POINTER_MOTION_MASK | GDK_SCROLL_MASK |
                                         GDK_ENTER_NOTIFY_MASK | GDK_LEAVE_NOTIFY_MASK);
     g_signal_connect(g_image_da, "button-press-event", G_CALLBACK(on_press), NULL);
@@ -482,11 +509,11 @@ int vw_boot(const char *title) {
     g_signal_connect(g_image_da, "scroll-event", G_CALLBACK(on_scroll), NULL);
     g_signal_connect(g_image_da, "enter-notify-event", G_CALLBACK(on_enter), NULL);
     g_signal_connect(g_image_da, "leave-notify-event", G_CALLBACK(on_leave), NULL);
-    g_signal_connect(g_video_da, "button-press-event", G_CALLBACK(on_press), NULL);
-    g_signal_connect(g_video_da, "button-release-event", G_CALLBACK(on_release), NULL);
-    g_signal_connect(g_video_da, "motion-notify-event", G_CALLBACK(on_motion), NULL);
-    g_signal_connect(g_video_da, "enter-notify-event", G_CALLBACK(on_enter), NULL);
-    g_signal_connect(g_video_da, "leave-notify-event", G_CALLBACK(on_leave), NULL);
+    g_signal_connect(g_video_box, "button-press-event", G_CALLBACK(on_press), NULL);
+    g_signal_connect(g_video_box, "button-release-event", G_CALLBACK(on_release), NULL);
+    g_signal_connect(g_video_box, "motion-notify-event", G_CALLBACK(on_motion), NULL);
+    g_signal_connect(g_video_box, "enter-notify-event", G_CALLBACK(on_enter), NULL);
+    g_signal_connect(g_video_box, "leave-notify-event", G_CALLBACK(on_leave), NULL);
 
     /* HUD: top-left */
     g_hud = gtk_label_new("");
@@ -549,9 +576,8 @@ int vw_boot(const char *title) {
     g_signal_connect(g_window, "drag-data-received", G_CALLBACK(on_drag_data), NULL);
 
     gtk_widget_show_all(g_window);
-    gtk_widget_hide(g_video_da);
+    if (g_video_box) gtk_widget_hide(g_video_box);
     gtk_widget_grab_focus(g_window);
-    gtk_widget_realize(g_video_da);
     return 1;
 }
 
@@ -822,6 +848,8 @@ int vw_shot(const char *path) {
     g_object_unref(pb);
     return ok ? 1 : 0;
 }
+const char *vw_last_error(void) { return g_last_error ? g_last_error : ""; }
+const char *vw_video_sink(void) { return g_sink_name; }
 int vw_event_arg(void) { return g_ev_a0; }
 int vw_event_arg2(void) { return g_ev_a1; }
 

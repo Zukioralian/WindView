@@ -1,6 +1,6 @@
 WIND ?= $(if $(wildcard ../bin/wind),../bin/wind,wind)
 WNDPKG ?= $(if $(wildcard ../bin/wndpkg),../bin/wndpkg,wndpkg)
-PKGS = gtk+-3.0 gstreamer-1.0 gstreamer-video-1.0
+PKGS = gtk+-3.0 gstreamer-1.0
 CFLAGS ?= -O2 -Wall -Wextra
 
 .PHONY: all package check clean

@@ -11,6 +11,8 @@ functions = [
   {name="vw_boot", symbol="vw_boot", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
   {name="vw_pump", symbol="vw_pump", params=[], result="int"},
   {name="vw_shot", symbol="vw_shot", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}]},
+  {name="vw_last_error", symbol="vw_last_error", params=[], result="const char*", result_policy="copy_cstr"},
+  {name="vw_video_sink", symbol="vw_video_sink", params=[], result="const char*", result_policy="copy_cstr"},
   {name="vw_event_arg", symbol="vw_event_arg", params=[], result="int"},
   {name="vw_event_arg2", symbol="vw_event_arg2", params=[], result="int"},
   {name="vw_shutdown", symbol="vw_shutdown", params=[], result="void"},
@@ -60,4 +62,4 @@ functions = [
 target = "x86_64-linux-gnu"
 kind = "static"
 files = [{role="archive", path="lib/libwindview.a", sha256="@SHA256@"}]
-libraries = ["gtk-3", "gdk-3", "cairo", "gdk_pixbuf-2.0", "gio-2.0", "gstvideo-1.0", "gstbase-1.0", "gstreamer-1.0", "gobject-2.0", "glib-2.0", "m"]
+libraries = ["gtk-3", "gdk-3", "cairo", "gdk_pixbuf-2.0", "gio-2.0", "gstbase-1.0", "gstreamer-1.0", "gobject-2.0", "glib-2.0", "m"]

@@ -36,6 +36,8 @@ extern "C" {
 int         vw_boot(const char *title);
 int         vw_pump(void);
 int         vw_shot(const char *path);
+const char *vw_last_error(void);  /* last open/playback error, "" if none */
+const char *vw_video_sink(void);  /* video sink in use, "gtksink" */
 int         vw_event_arg(void);
 int         vw_event_arg2(void);
 void        vw_shutdown(void);
