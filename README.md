@@ -2,7 +2,7 @@
 
 # WindView
 
-Просмотрщик фото и видео на Wind, GTK3 и GStreamer.
+Просмотрщик фото и видео на Wind и GStreamer. Окно, HUD и трей построены на [wind-gtk](https://github.com/Zukioralian/wind-gtk), фото и видео рисует небольшой нативный мост.
 
 ## Зависимости
 
@@ -10,17 +10,24 @@
 
 - Wind 4.0.0 (`wind`, `wndpkg`), `bubblewrap`, `binutils`
 - `gcc`, `make`
-- `gtk+-3.0`, `gstreamer-1.0`, `gstreamer-video-1.0`
+- `gtk+-3.0`, `gstreamer-1.0`
+- чекаут wind-gtk рядом с этим репозиторием (`../wind-gtk`, другой путь задаётся через `WIND_GTK_DIR`)
+- для видео: плагин gtksink (`gstreamer1.0-gtk3` в Debian и Ubuntu) и обычные плагины GStreamer для форматов и субтитров
 
 ## Сборка и запуск
 
 ```sh
 make check
 make
+make smoke
 ./windview path/to/file
 ./windview path/to/folder
 ./windview video.mp4 --sub video.srt
 ```
+
+`make smoke` собирает C-тест из `tests/` и гоняет его под Xvfb: открытие фото и видео, пауза, перемотка, субтитры рядом с видео, ошибка битого файла. Компилятор Wind для него не нужен.
+
+Видео идёт через gtksink, который рисует в обычный виджет GTK. Поэтому одна и та же сборка показывает видео и в X11, и в чистом Wayland.
 
 Если передать папку, WindView соберёт из неё все фото и видео, отсортирует по имени и откроет первый файл. Стрелки влево и вправо переключают файлы по кругу. При открытии одиночного файла список тоже строится из соседних фото и видео в его папке.
 
