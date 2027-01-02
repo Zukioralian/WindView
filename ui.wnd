@@ -46,8 +46,38 @@ func.build_ui() -> int {
     wind_gtk.wg_set_name(g_time, "wv-time")
     wind_gtk.wg_box_pack(g_tray, g_time, 0, 0, 0)
 
+    g_btn_grid = wind_gtk.wg_icon_button("view-grid-symbolic")
+    wind_gtk.wg_tooltip(g_btn_grid, "Миниатюры (g)")
+    wind_gtk.wg_box_pack(g_tray, g_btn_grid, 0, 0, 0)
+    g_btn_recent = wind_gtk.wg_icon_button("document-open-recent-symbolic")
+    wind_gtk.wg_tooltip(g_btn_recent, "Недавние файлы (h)")
+    wind_gtk.wg_box_pack(g_tray, g_btn_recent, 0, 0, 0)
     g_btn_fs = wind_gtk.wg_icon_button("view-fullscreen-symbolic")
     wind_gtk.wg_box_pack(g_tray, g_btn_fs, 0, 0, 0)
+
+    // сетка миниатюр поверх медиа, прячется до первого открытия
+    g_grid_panel = wind_gtk.wg_box(0, 0)
+    wind_gtk.wg_set_name(g_grid_panel, "wv-grid")
+    wind_gtk.wg_set_align(g_grid_panel, GTK_ALIGN_FILL, GTK_ALIGN_FILL)
+    int.grid_scroll = wind_gtk.wg_scrolled()
+    g_grid_flow = wind_gtk.wg_flowbox(6)
+    wind_gtk.wg_set_child(grid_scroll, g_grid_flow)
+    wind_gtk.wg_box_pack(g_grid_panel, grid_scroll, 1, 1, 0)
+    wind_gtk.wg_overlay_add(overlay, g_grid_panel, 0)
+
+    // панель с данными файла и EXIF
+    g_info = wind_gtk.wg_label("")
+    wind_gtk.wg_set_align(g_info, GTK_ALIGN_END, GTK_ALIGN_START)
+    wind_gtk.wg_set_margin(g_info, 8, 0, 0, 10)
+    wind_gtk.wg_set_name(g_info, "wv-info")
+    wind_gtk.wg_overlay_add(overlay, g_info, 1)
+
+    // недавние файлы всплывают у своей кнопки трея
+    g_recent_pop = wind_gtk.wg_popover(g_btn_recent)
+    g_recent_list = wind_gtk.wg_listbox()
+    wind_gtk.wg_set_size(g_recent_list, 320, -1)
+    wind_gtk.wg_set_child(g_recent_pop, g_recent_list)
+    wind_gtk.wg_popover_set_position(g_recent_pop, GTK_POS_TOP)
 
     wind_gtk.wg_css("window { background-color: #0d0d0d; }" +
         "#wv-tray { background-color: rgba(22,22,24,0.86); border-radius: 10px; padding: 6px 10px; }" +
@@ -56,12 +86,16 @@ func.build_ui() -> int {
         "#wv-tray button:active { background-color: rgba(255,255,255,0.24); }" +
         "#wv-hud { color: rgba(255,255,255,0.92); font-size: 13px; background-color: rgba(0,0,0,0.55); border-radius: 5px; padding: 4px 8px; }" +
         "#wv-time { color: rgba(255,255,255,0.85); font-size: 12px; }" +
+        "#wv-grid { background-color: rgba(13,13,13,0.96); }" +
+        "#wv-info { color: rgba(255,255,255,0.92); font-size: 12px; background-color: rgba(0,0,0,0.6); border-radius: 5px; padding: 6px 8px; }" +
         "scale trough { min-height: 4px; }")
 
     wind_gtk.wg_show_all(g_win)
     windview.vw_media_show()
     wind_gtk.wg_hide(g_slider)
     wind_gtk.wg_hide(g_time)
+    wind_gtk.wg_hide(g_grid_panel)
+    wind_gtk.wg_hide(g_info)
     return attached
 }
 

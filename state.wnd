@@ -49,6 +49,17 @@ global int.g_btn_play = 0
 global int.g_btn_next = 0
 global int.g_btn_fs = 0
 global int.g_fs = 0
+global int.g_btn_grid = 0
+global int.g_btn_recent = 0
+global int.g_grid_panel = 0
+global int.g_grid_flow = 0
+global int.g_grid_shown = 0
+global int.g_recent_pop = 0
+global int.g_recent_list = 0
+global int.g_info = 0
+global int.g_info_shown = 0
+global int.g_slideshow = 0
+global int.g_slide_ticks = 0
 
 // скраббинг слайдера: цель и пауза перед следующим seek
 global int.g_scrub = 0
