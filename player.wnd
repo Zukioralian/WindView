@@ -1,5 +1,6 @@
 // Управление воспроизведением, навигацией, масштабом и HUD.
 use wind_gtk
+use gtk
 use windview
 use state
 use storage
@@ -100,6 +101,10 @@ func.load_file(str.path) -> void {
     } else {
         wind_gtk.wg_hide(g_slider)
         wind_gtk.wg_hide(g_time)
+    }
+    g_slide_ticks = 0
+    if g_info_shown == 1 {
+        wind_gtk.wg_label_set(g_info, info_text())
     }
     state_save()
     touch()
@@ -289,6 +294,13 @@ func.tick_hide() -> void {
             g_scrub = 0
         }
     }
+    if g_slideshow == 1 && g_mode == 0 && g_count > 1 && g_grid_shown == 0 {
+        g_slide_ticks = g_slide_ticks + 1
+        if g_slide_ticks >= 150 {
+            g_slide_ticks = 0
+            navigate(1)
+        }
+    }
     g_ticks = g_ticks + 1
     if g_ticks > 120 && g_error_ticks == 0 {
         tray_show(0)
@@ -306,4 +318,151 @@ func.tick_hide() -> void {
     } else {
         g_save_ticks = 0
     }
+}
+
+func.info_text() -> str {
+    str.text = windview.vw_base(g_current)
+    str.info = windview.vw_file_info(g_current)
+    if info != "" {
+        text = text + "\n" + info
+    }
+    str.exif = windview.vw_exif_info(g_current)
+    if exif != "" {
+        text = text + "\n" + exif
+    }
+    return text
+}
+
+func.toggle_info() -> void {
+    if g_info_shown == 1 {
+        g_info_shown = 0
+        wind_gtk.wg_hide(g_info)
+    } else {
+        g_info_shown = 1
+        wind_gtk.wg_label_set(g_info, info_text())
+        wind_gtk.wg_show(g_info)
+    }
+    touch()
+}
+
+func.toggle_grid() -> void {
+    if g_grid_shown == 1 {
+        g_grid_shown = 0
+        wind_gtk.wg_hide(g_grid_panel)
+        touch()
+        return
+    }
+    wind_gtk.wg_flowbox_clear(g_grid_flow)
+    int.limit = g_count
+    if limit > 200 {
+        limit = 200
+    }
+    for i in 0..limit {
+        str.path = windview.vw_list(i)
+        int.thumb = 0
+        if windview.vw_is_image(path) == 1 {
+            thumb = wind_gtk.wg_image_file_scaled(path, 144, 108)
+        }
+        if thumb == 0 {
+            if windview.vw_is_video(path) == 1 {
+                thumb = wind_gtk.wg_image_icon("video-x-generic", GTK_ICON_SIZE_DIALOG)
+            } else {
+                thumb = wind_gtk.wg_image_icon("image-x-generic", GTK_ICON_SIZE_DIALOG)
+            }
+        }
+        if thumb != 0 {
+            wind_gtk.wg_flowbox_add(g_grid_flow, thumb)
+        }
+    }
+    g_grid_shown = 1
+    wind_gtk.wg_show(g_grid_panel)
+    wind_gtk.wg_flowbox_select(g_grid_flow, g_index)
+    touch()
+}
+
+func.open_recent() -> void {
+    wind_gtk.wg_listbox_clear(g_recent_list)
+    if g_recent.len == 0 {
+        wind_gtk.wg_listbox_add(g_recent_list, "пока пусто")
+    }
+    for i in 0..g_recent.len {
+        wind_gtk.wg_listbox_add(g_recent_list, windview.vw_base(g_recent[i]))
+    }
+    wind_gtk.wg_popover_popup(g_recent_pop)
+    touch()
+}
+
+func.toggle_slideshow() -> void {
+    if g_slideshow == 1 {
+        g_slideshow = 0
+        show_error("слайдшоу выключено")
+    } else {
+        g_slideshow = 1
+        g_slide_ticks = 0
+        show_error("слайдшоу: следующее фото через 3 секунды")
+    }
+    touch()
+}
+
+func.copy_path() -> void {
+    if g_current == "" {
+        return
+    }
+    wind_gtk.wg_clipboard_set(g_current)
+    show_error("путь скопирован: " + g_current)
+    touch()
+}
+
+func.save_frame() -> void {
+    if g_current == "" {
+        return
+    }
+    str.path = windview.vw_pictures_dir() + "/windview-" + str(time.now()) + ".png"
+    if windview.vw_save_frame(path) == 1 {
+        show_error("кадр сохранён: " + path)
+    } else {
+        str.detail = windview.vw_last_error()
+        if detail != "" {
+            show_error("не удалось сохранить кадр: " + detail)
+        } else {
+            show_error("не удалось сохранить кадр")
+        }
+    }
+    touch()
+}
+
+func.trash_current() -> void {
+    if g_current == "" {
+        return
+    }
+    str.path = g_current
+    str.dir = g_dir
+    int.index = g_index
+    if windview.vw_trash(path) == 0 {
+        str.detail = windview.vw_last_error()
+        if detail != "" {
+            show_error("не удалось убрать в корзину: " + detail)
+        } else {
+            show_error("не удалось убрать в корзину")
+        }
+        touch()
+        return
+    }
+    recent_remove(path)
+    pos_reset(path)
+    int.n = windview.vw_scan(dir)
+    g_count = n
+    if n == 0 {
+        g_current = ""
+        g_index = 0
+        state_save()
+        show_error("файл в корзине, в папке больше ничего нет")
+        touch()
+        return
+    }
+    if index >= n {
+        index = n - 1
+    }
+    load_file(windview.vw_list(index))
+    show_error("файл в корзине")
 }
