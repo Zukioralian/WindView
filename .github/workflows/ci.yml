@@ -34,6 +34,9 @@ jobs:
       - name: Check the Wind sources
         working-directory: WindView
         run: make check WIND="$HOME/wind/bin/wind" WNDPKG="$HOME/wind/bin/wndpkg"
+      - name: Build the Wind binary
+        working-directory: WindView
+        run: make WIND="$HOME/wind/bin/wind" WNDPKG="$HOME/wind/bin/wndpkg"
       # The C smoke test calls the same functions the Wind code calls.
       - name: Smoke test
         working-directory: WindView
