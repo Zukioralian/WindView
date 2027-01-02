@@ -8,7 +8,7 @@
 
 Сборка для Linux x86_64 с glibc:
 
-- Wind 4.0.0 (`wind`, `wndpkg`), `bubblewrap`, `binutils`
+- Wind 4.1.0 (`wind`, `wndpkg`), `bubblewrap`, `binutils`
 - `gcc`, `make`
 - `gtk+-3.0`, `gstreamer-1.0`
 - чекаут wind-gtk рядом с этим репозиторием (`../wind-gtk`, другой путь задаётся через `WIND_GTK_DIR`)
