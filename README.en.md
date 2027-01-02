@@ -39,7 +39,15 @@ Pass a folder and WindView collects every photo and video in it, sorts them by n
 - `+` / `-` / mouse wheel: zoom the photo, `0` resets zoom and rotation
 - `r` / `R`: rotate the photo 90 degrees right and left
 - `[` / `]`: video speed 0.5x, 0.75x, 1x, 1.25x, 1.5x, 2x; the current speed shows in the HUD and the window title
-- `f`: fullscreen, `o`: open a file, `m`: mute, `Esc`: quit
+- `,` / `.`: one frame back or forward, the video pauses
+- `g`: thumbnail grid of the folder, click to open. The grid holds the first 200 files
+- `h`: recent files, the list pops up at its tray button
+- `i`: file data and EXIF: camera, date, exposure, aperture, ISO, focal length. EXIF orientation is applied on open by itself
+- `p`: slideshow, next photo after 3 seconds
+- `s`: save the current frame as PNG into the pictures folder, `c`: copy the file path
+- `Delete`: move the file to the system trash and go to the next one
+- `f`: fullscreen, `o`: open a file, `m`: mute, `Esc`: close the grid or panel, otherwise quit
+- a file can be dropped onto the window
 
 ## Playback position
 
@@ -48,7 +56,7 @@ Video positions and the last opened folder are saved in `state.json`:
 - `$XDG_STATE_HOME/windview/state.json` if `XDG_STATE_HOME` is set
 - otherwise `~/.local/state/windview/state.json`
 
-The position is written on close, when you move to another file, and every few seconds while playing. Reopen a video and it continues where you left it. Start WindView with no arguments and it opens the first file from the last folder.
+The position is written on close, when you move to another file, and every few seconds while playing. Reopen a video and it continues where you left it. Start WindView with no arguments and it opens the first file from the last folder. The open dialog also starts in the last folder. The same `state.json` holds the recent files, the last 20.
 
 ## Subtitles
 
@@ -56,3 +64,7 @@ Subtitles come from `--sub FILE`, or automatically: a file next to the video wit
 
 > [!NOTE]
 > Experimental project. It may not work reliably.
+
+## Photo formats
+
+Photos go through gdk-pixbuf, so the format set depends on the loaders installed on the system. PNG, JPEG, GIF, BMP, TIFF and WebP are usually there. HEIC, HEIF and AVIF open only when a gdk-pixbuf loader for them is installed, the packages are usually `libheif` and `libavif` with their pixbuf loader. Without a loader WindView shows an error saying so instead of a black screen.
