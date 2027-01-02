@@ -87,6 +87,7 @@ func.load_file(str.path) -> void {
         g_index = 0
     }
     g_saved_folder = g_dir
+    recent_add(canon)
     g_eos = 0
     g_zoom = 1.0
     windview.vw_set_zoom(1.0)
@@ -213,7 +214,8 @@ func.toggle_fs() -> void {
 }
 
 func.open_dialog() -> void {
-    wind_gtk.wg_open_file_dialog(g_win, "Открыть")
+    // диалог открывается в последней папке, а не где попало
+    wind_gtk.wg_open_file_dialog_in(g_win, "Открыть", g_saved_folder)
 }
 
 func.finish_media() -> void {
