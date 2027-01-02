@@ -2,7 +2,7 @@
 
 # WindView
 
-A photo and video viewer in Wind and GStreamer. The window, HUD and tray are built on [wind-gtk](https://github.com/Zukioralian/wind-gtk); a small native bridge draws the photo and the video.
+A photo and video viewer in Wind and GStreamer. The window, HUD and tray are built on [wind-gtk](https://github.com/Wind-Enjoyers/wind-gtk); a small native bridge draws the photo and the video.
 
 ## Dependencies
 
