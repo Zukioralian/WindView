@@ -72,6 +72,30 @@ func.handle_gtk(int.ev) -> void {
                 windview.vw_rotate(-1)
             }
             touch()
+        } else if k == 103 {            // 'g' - сетка миниатюр
+            toggle_grid()
+        } else if k == 105 {            // 'i' - данные файла и EXIF
+            toggle_info()
+        } else if k == 104 {            // 'h' - недавние файлы
+            open_recent()
+        } else if k == 112 {            // 'p' - слайдшоу
+            toggle_slideshow()
+        } else if k == 115 {            // 's' - сохранить кадр
+            save_frame()
+        } else if k == 99 {             // 'c' - скопировать путь
+            copy_path()
+        } else if k == 65535 {          // Delete - в корзину
+            trash_current()
+        } else if k == 44 {             // ',' - кадр назад
+            if g_mode == 1 {
+                windview.vw_step_frame(-1)
+            }
+            touch()
+        } else if k == 46 {             // '.' - кадр вперёд
+            if g_mode == 1 {
+                windview.vw_step_frame(1)
+            }
+            touch()
         } else if k == 65307 {          // Escape - выход
             g_quit = 1
             return
@@ -88,6 +112,10 @@ func.handle_gtk(int.ev) -> void {
             toggle_play()
         } else if id == g_btn_next {
             navigate(1)
+        } else if id == g_btn_grid {
+            toggle_grid()
+        } else if id == g_btn_recent {
+            open_recent()
         } else if id == g_btn_fs {
             toggle_fs()
         }
@@ -108,6 +136,20 @@ func.handle_gtk(int.ev) -> void {
             zoom_by(1)
         } else {
             zoom_by(-1)
+        }
+        touch()
+        return
+    }
+    if ev == GTK_EV_LIST {
+        int.widget = wind_gtk.wg_ev_arg()
+        int.index = wind_gtk.wg_ev_arg2()
+        if widget == g_grid_flow && index >= 0 && index < g_count {
+            g_grid_shown = 0
+            wind_gtk.wg_hide(g_grid_panel)
+            load_file(windview.vw_list(index))
+        } else if widget == g_recent_list && index >= 0 && index < g_recent.len {
+            wind_gtk.wg_popover_popdown(g_recent_pop)
+            load_file(g_recent[index])
         }
         touch()
         return
