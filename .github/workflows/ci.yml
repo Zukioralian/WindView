@@ -13,7 +13,7 @@ jobs:
           path: WindView
       - uses: actions/checkout@v4
         with:
-          repository: Zukioralian/wind-gtk
+          repository: Wind-Enjoyers/wind-gtk
           path: wind-gtk
       - name: Install GTK3 and GStreamer
         run: |
