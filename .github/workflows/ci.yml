@@ -20,10 +20,21 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libgtk-3-dev libgstreamer1.0-dev \
             gstreamer1.0-gtk3 gstreamer1.0-plugins-base \
-            gstreamer1.0-plugins-good gstreamer1.0-tools xvfb
-      # The Wind compiler is not available in CI, so this builds the
-      # native bridge plus wind-gtk and runs the C smoke test, which
-      # calls the same functions the Wind code calls.
+            gstreamer1.0-plugins-good gstreamer1.0-tools xvfb \
+            bubblewrap binutils libcjson1 libarchive13
+      - name: Install Wind 4.1.0
+        run: |
+          curl -fsSL -o /tmp/wind.tar.gz https://github.com/dz-red/Wind-Lang/releases/download/v4.1.0/wind-4.1.0-linux-x86_64.tar.gz
+          echo "93afaa234ecae7d7b392fb63e0e168b55b00afad3c97be855a4746b44c9d48d9  /tmp/wind.tar.gz" | sha256sum -c -
+          mkdir -p "$HOME/wind"
+          tar -xzf /tmp/wind.tar.gz -C "$HOME/wind"
+          "$HOME/wind/bin/wind" --version
+      - name: Allow the wndpkg sandbox
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: Check the Wind sources
+        working-directory: WindView
+        run: make check WIND="$HOME/wind/bin/wind" WNDPKG="$HOME/wind/bin/wndpkg"
+      # The C smoke test calls the same functions the Wind code calls.
       - name: Smoke test
         working-directory: WindView
         run: make smoke
