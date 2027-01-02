@@ -117,6 +117,17 @@ int main(int argc, char **argv) {
     }
     check("atomic write content", !strcmp(buf, "{\"folder\":\"x\"}"));
 
+    const char *info = vw_file_info(image);
+    check("file info has dimensions", strstr(info, "64 x 48") != NULL);
+    const char *exif = vw_exif_info("exif.jpg");
+    printf("exif:\n%s\n", exif);
+    check("exif camera", strstr(exif, "TestCam X100") != NULL);
+    check("exif exposure", strstr(exif, "1/125") != NULL);
+    check("exif aperture", strstr(exif, "f/2.8") != NULL);
+    check("exif iso", strstr(exif, "ISO: 200") != NULL);
+    check("exif orientation", strstr(exif, "Orientation: 6") != NULL);
+    check("exif empty for png", vw_exif_info(image)[0] == '\0');
+
     check("scan finds media", vw_scan(".") >= 2);
     vw_shutdown();
     printf(failures ? "SMOKE FAILED (%d)\n" : "SMOKE OK\n", failures);

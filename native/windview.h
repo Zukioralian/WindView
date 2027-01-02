@@ -74,6 +74,12 @@ void        vw_set_resume(int ms); /* 0 or less disables resume */
 const char *vw_find_sub(const char *video); /* sibling .srt/.vtt or "" */
 void        vw_set_sub(const char *path);   /* "" clears */
 
+/* file info: format, dimensions, size and EXIF fields (JPEG).
+   Both return a static buffer, "" when nothing is known. The EXIF
+   orientation itself is already applied when a photo opens. */
+const char *vw_file_info(const char *path);
+const char *vw_exif_info(const char *path);
+
 /* persistence */
 const char *vw_state_file(void); /* $XDG_STATE_HOME/windview/state.json */
 int         vw_write_atomic(const char *path, const char *text);

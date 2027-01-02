@@ -354,7 +354,16 @@ static int classify_load(const char *path) {
         GdkPixbuf *pb = gdk_pixbuf_new_from_file(path, &err);
         if (err || !pb) {
             if (err) {
-                set_error(err->message);
+                /* HEIC and AVIF need a gdk-pixbuf loader from the
+                   system (libheif or libavif); say so plainly. */
+                const char *ext = strrchr(path, '.');
+                if (ext && (!strcasecmp(ext, ".heic") ||
+                            !strcasecmp(ext, ".heif") ||
+                            !strcasecmp(ext, ".avif")))
+                    set_error("no gdk-pixbuf loader for this format "
+                              "(install libheif or libavif pixbuf loader)");
+                else
+                    set_error(err->message);
                 g_clear_error(&err);
             } else {
                 set_error("could not load image");
@@ -728,6 +737,236 @@ const char *vw_last_error(void) { return g_last_error ? g_last_error : ""; }
 const char *vw_video_sink(void) { return g_sink_name; }
 int vw_event_arg(void) { return g_ev_a0; }
 int vw_event_arg2(void) { return g_ev_a1; }
+
+/* ---------- file info and EXIF ---------- */
+
+const char *vw_file_info(const char *path) {
+    static char buf[512];
+    buf[0] = '\0';
+    if (!path || !*path) return buf;
+    GStatBuf st;
+    long long size = (g_stat(path, &st) == 0) ? (long long)st.st_size : -1;
+    char size_text[64] = "";
+    if (size >= 0) {
+        if (size >= 1024 * 1024)
+            g_snprintf(size_text, sizeof size_text, "%.1f MB",
+                       size / (1024.0 * 1024.0));
+        else if (size >= 1024)
+            g_snprintf(size_text, sizeof size_text, "%.0f KB", size / 1024.0);
+        else
+            g_snprintf(size_text, sizeof size_text, "%lld B", size);
+    }
+    gint w = 0, h = 0;
+    GdkPixbufFormat *fmt = gdk_pixbuf_get_file_info(path, &w, &h);
+    if (fmt && w > 0 && h > 0) {
+        const char *name = gdk_pixbuf_format_get_name(fmt);
+        g_snprintf(buf, sizeof buf, "%s %d x %d%s%s",
+                   name ? name : "image", w, h,
+                   size_text[0] ? ", " : "", size_text);
+    } else if (size_text[0]) {
+        g_strlcpy(buf, size_text, sizeof buf);
+    }
+    return buf;
+}
+
+/* Minimal read-only EXIF reader for JPEG APP1 segments. It only
+   pulls the fields a viewer shows; anything malformed just yields
+   fewer lines, never a crash. */
+typedef struct {
+    const unsigned char *tiff;
+    size_t len;
+    int little;
+} Exif;
+
+static unsigned exif_u16(const Exif *e, size_t off) {
+    if (off + 2 > e->len) return 0;
+    const unsigned char *p = e->tiff + off;
+    return e->little ? (unsigned)(p[0] | (p[1] << 8))
+                     : (unsigned)((p[0] << 8) | p[1]);
+}
+
+static unsigned long exif_u32(const Exif *e, size_t off) {
+    if (off + 4 > e->len) return 0;
+    const unsigned char *p = e->tiff + off;
+    return e->little
+        ? (unsigned long)p[0] | ((unsigned long)p[1] << 8) |
+              ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24)
+        : ((unsigned long)p[0] << 24) | ((unsigned long)p[1] << 16) |
+              ((unsigned long)p[2] << 8) | (unsigned long)p[3];
+}
+
+static size_t exif_type_size(unsigned type) {
+    switch (type) {
+    case 1: case 2: case 6: case 7: return 1;
+    case 3: case 8: return 2;
+    case 4: case 9: case 11: return 4;
+    case 5: case 10: case 12: return 8;
+    default: return 0;
+    }
+}
+
+/* Value bytes of one IFD entry, or NULL. */
+static const unsigned char *exif_value(const Exif *e, size_t entry,
+                                       unsigned *type_out,
+                                       unsigned long *count_out) {
+    unsigned type = exif_u16(e, entry + 2);
+    unsigned long count = exif_u32(e, entry + 4);
+    size_t unit = exif_type_size(type);
+    if (!unit || count > 100000) return NULL;
+    if (type_out) *type_out = type;
+    if (count_out) *count_out = count;
+    if (count * unit <= 4) return e->tiff + entry + 8;
+    unsigned long off = exif_u32(e, entry + 8);
+    if (off + count * unit > e->len) return NULL;
+    return e->tiff + off;
+}
+
+static int exif_string(const Exif *e, size_t entry, char *out, size_t cap) {
+    unsigned type = 0;
+    unsigned long count = 0;
+    const unsigned char *v = exif_value(e, entry, &type, &count);
+    if (!v || type != 2 || count == 0) return 0;
+    size_t n = count - 1;
+    if (n >= cap) n = cap - 1;
+    memcpy(out, v, n);
+    out[n] = '\0';
+    while (n > 0 && (out[n - 1] == ' ' || out[n - 1] == '\0')) out[--n] = '\0';
+    return out[0] != '\0';
+}
+
+static int exif_rational(const Exif *e, size_t entry, double *out) {
+    unsigned type = 0;
+    unsigned long count = 0;
+    const unsigned char *v = exif_value(e, entry, &type, &count);
+    if (!v || (type != 5 && type != 10) || count == 0) return 0;
+    size_t off = (size_t)(v - e->tiff);
+    unsigned long num = exif_u32(e, off);
+    unsigned long den = exif_u32(e, off + 4);
+    if (den == 0) return 0;
+    *out = (double)num / (double)den;
+    return 1;
+}
+
+static int exif_short(const Exif *e, size_t entry, unsigned *out) {
+    unsigned type = 0;
+    unsigned long count = 0;
+    const unsigned char *v = exif_value(e, entry, &type, &count);
+    if (!v || count == 0) return 0;
+    size_t off = (size_t)(v - e->tiff);
+    if (type == 3) { *out = exif_u16(e, off); return 1; }
+    if (type == 4) { *out = (unsigned)exif_u32(e, off); return 1; }
+    if (type == 1) { *out = v[0]; return 1; }
+    return 0;
+}
+
+typedef struct {
+    char make[64], model[64], date[32];
+    unsigned orientation, iso;
+    double exposure, fnumber, focal;
+    int has_exposure, has_fnumber, has_focal;
+} ExifFields;
+
+static void exif_read_ifd(const Exif *e, size_t ifd, int is_exif,
+                          ExifFields *f) {
+    if (ifd + 2 > e->len) return;
+    unsigned entries = exif_u16(e, ifd);
+    if (entries > 512) return;
+    for (unsigned i = 0; i < entries; i++) {
+        size_t entry = ifd + 2 + (size_t)i * 12;
+        if (entry + 12 > e->len) return;
+        unsigned tag = exif_u16(e, entry);
+        if (!is_exif) {
+            if (tag == 0x010F) exif_string(e, entry, f->make, sizeof f->make);
+            else if (tag == 0x0110) exif_string(e, entry, f->model, sizeof f->model);
+            else if (tag == 0x0112) exif_short(e, entry, &f->orientation);
+            else if (tag == 0x0132 && !f->date[0])
+                exif_string(e, entry, f->date, sizeof f->date);
+            else if (tag == 0x8769) {
+                unsigned long sub = exif_u32(e, entry + 8);
+                if (sub < e->len) exif_read_ifd(e, sub, 1, f);
+            }
+        } else {
+            if (tag == 0x829A) f->has_exposure = exif_rational(e, entry, &f->exposure);
+            else if (tag == 0x829D) f->has_fnumber = exif_rational(e, entry, &f->fnumber);
+            else if (tag == 0x8827) exif_short(e, entry, &f->iso);
+            else if (tag == 0x9003) exif_string(e, entry, f->date, sizeof f->date);
+            else if (tag == 0x920A) f->has_focal = exif_rational(e, entry, &f->focal);
+        }
+    }
+}
+
+const char *vw_exif_info(const char *path) {
+    static char buf[1024];
+    buf[0] = '\0';
+    if (!path || !*path) return buf;
+    gchar *data = NULL;
+    gsize len = 0;
+    if (!g_file_get_contents(path, &data, &len, NULL) || !data) return buf;
+    const unsigned char *d = (const unsigned char *)data;
+    ExifFields f;
+    memset(&f, 0, sizeof f);
+    int found = 0;
+    if (len > 4 && d[0] == 0xFF && d[1] == 0xD8) {
+        size_t pos = 2;
+        while (pos + 4 <= len && d[pos] == 0xFF) {
+            unsigned marker = d[pos + 1];
+            if (marker == 0xDA || marker == 0xD9) break;
+            size_t seg_len = ((size_t)d[pos + 2] << 8) | d[pos + 3];
+            if (seg_len < 2 || pos + 2 + seg_len > len) break;
+            if (marker == 0xE1 && seg_len > 8 &&
+                memcmp(d + pos + 4, "Exif\0\0", 6) == 0) {
+                Exif e;
+                e.tiff = d + pos + 10;
+                e.len = seg_len - 8;
+                if (e.len >= 8 &&
+                    ((e.tiff[0] == 'I' && e.tiff[1] == 'I') ||
+                     (e.tiff[0] == 'M' && e.tiff[1] == 'M'))) {
+                    e.little = e.tiff[0] == 'I';
+                    if (exif_u16(&e, 2) == 42) {
+                        exif_read_ifd(&e, exif_u32(&e, 4), 0, &f);
+                        found = 1;
+                    }
+                }
+                break;
+            }
+            pos += 2 + seg_len;
+        }
+    }
+    g_free(data);
+    if (!found) return buf;
+    GString *out = g_string_new("");
+    if (f.make[0] || f.model[0]) {
+        /* Model often starts with the make; do not repeat it. */
+        if (f.make[0] && f.model[0] &&
+            !g_ascii_strncasecmp(f.model, f.make, strlen(f.make)))
+            g_string_append_printf(out, "Camera: %s\n", f.model);
+        else
+            g_string_append_printf(out, "Camera: %s%s%s\n", f.make,
+                                   (f.make[0] && f.model[0]) ? " " : "",
+                                   f.model);
+    }
+    if (f.date[0]) g_string_append_printf(out, "Date: %s\n", f.date);
+    if (f.has_exposure && f.exposure > 0) {
+        if (f.exposure < 1.0)
+            g_string_append_printf(out, "Exposure: 1/%.0f s\n",
+                                   1.0 / f.exposure);
+        else
+            g_string_append_printf(out, "Exposure: %.1f s\n", f.exposure);
+    }
+    if (f.has_fnumber && f.fnumber > 0)
+        g_string_append_printf(out, "Aperture: f/%.1f\n", f.fnumber);
+    if (f.iso) g_string_append_printf(out, "ISO: %u\n", f.iso);
+    if (f.has_focal && f.focal > 0)
+        g_string_append_printf(out, "Focal length: %.0f mm\n", f.focal);
+    if (f.orientation > 1)
+        g_string_append_printf(out, "Orientation: %u (applied)\n",
+                               f.orientation);
+    if (out->len && out->str[out->len - 1] == '\n')
+        g_string_truncate(out, out->len - 1);
+    g_strlcpy(buf, out->str, sizeof buf);
+    g_string_free(out, TRUE);
+    return buf;
+}
 
 void vw_shutdown(void) {
     if (g_pipeline) {
