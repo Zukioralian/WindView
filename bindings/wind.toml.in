@@ -51,6 +51,8 @@ functions = [
   {name="vw_pan", symbol="vw_pan", params=["int", "int"], result="void", threading="main_only"},
   {name="vw_rotate", symbol="vw_rotate", params=["int"], result="void", threading="main_only"},
   {name="vw_reset_view", symbol="vw_reset_view", params=[], result="void", threading="main_only"},
+  {name="vw_file_info", symbol="vw_file_info", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}], threading="main_only"},
+  {name="vw_exif_info", symbol="vw_exif_info", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}], threading="main_only"},
 ]
 
 [[native.providers]]
