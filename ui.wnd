@@ -65,8 +65,8 @@ func.build_ui() -> int {
     return attached
 }
 
-func.tray_show(int.on) -> void {
-    if on == 1 {
+func.tray_show(int.shown) -> void {
+    if shown == 1 {
         wind_gtk.wg_show(g_tray)
         wind_gtk.wg_show(g_hud)
     } else {
