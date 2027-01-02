@@ -8,7 +8,7 @@ A photo and video viewer in Wind and GStreamer. The window, HUD and tray are bui
 
 Builds for Linux x86_64 with glibc:
 
-- Wind 4.0.0 (`wind`, `wndpkg`), `bubblewrap`, `binutils`
+- Wind 4.1.0 (`wind`, `wndpkg`), `bubblewrap`, `binutils`
 - `gcc`, `make`
 - `gtk+-3.0`, `gstreamer-1.0`
 - a wind-gtk checkout next to this repository (`../wind-gtk`, or set `WIND_GTK_DIR`)
