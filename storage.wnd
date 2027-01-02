@@ -42,6 +42,27 @@ func.pos_reset(str.path) -> void {
     pos_set(path, 0.0)
 }
 
+func.recent_add(str.path) -> void {
+    str.list.next = []
+    next.add(path)
+    for i in 0..g_recent.len {
+        if g_recent[i] != path && next.len < 20 {
+            next.add(g_recent[i])
+        }
+    }
+    g_recent = next
+}
+
+func.recent_remove(str.path) -> void {
+    str.list.next = []
+    for i in 0..g_recent.len {
+        if g_recent[i] != path {
+            next.add(g_recent[i])
+        }
+    }
+    g_recent = next
+}
+
 func.state_load() -> void {
     g_state_file = windview.vw_state_file()
     if g_state_file == "" {
@@ -67,13 +88,34 @@ func.state_load() -> void {
     } catch err {
         // битый state.json не должен мешать просмотру
     }
+    try {
+        str.data2 = file.read(g_state_file)
+        var root2 = json.decode(data2)
+        var recent = root2.get("recent")
+        int.n2 = recent.len()
+        for i in 0..n2 {
+            str.path2 = recent.at(i).str()
+            if path2 != "" && g_recent.len < 20 {
+                g_recent.add(path2)
+            }
+        }
+    } catch err {
+        // старый state.json без recent: просто пустой список
+    }
 }
 
 func.state_save() -> void {
     if g_state_file == "" {
         return
     }
-    str.out = "{\"folder\":\"" + esc_json(g_saved_folder) + "\",\"files\":["
+    str.out = "{\"folder\":\"" + esc_json(g_saved_folder) + "\",\"recent\":["
+    for i in 0..g_recent.len {
+        if i > 0 {
+            out = out + ","
+        }
+        out = out + "\"" + esc_json(g_recent[i]) + "\""
+    }
+    out = out + "],\"files\":["
     for i in 0..g_saved_paths.len {
         if i > 0 {
             out = out + ","

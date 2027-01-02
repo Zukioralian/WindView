@@ -21,6 +21,9 @@ global int.g_error_ticks = 0   // сколько ещё держать ошиб�
 global frac.list.g_rates = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0]
 global int.g_rate_idx = 2
 
+// недавние файлы, свежие первыми, не больше 20
+global str.list.g_recent = []
+
 // сохранённые позиции видео (параллельные списки путь -> секунды)
 global str.list.g_saved_paths = []
 global frac.list.g_saved_pos = []
