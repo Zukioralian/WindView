@@ -24,3 +24,27 @@ global int.GTK_ALIGN_FILL   = 0
 global int.GTK_ALIGN_START  = 1
 global int.GTK_ALIGN_END    = 2
 global int.GTK_ALIGN_CENTER = 3
+
+global int.GTK_EV_POPOVER = 11
+global int.GTK_EV_DROP    = 12
+
+global int.GTK_POS_LEFT   = 0
+global int.GTK_POS_RIGHT  = 1
+global int.GTK_POS_TOP    = 2
+global int.GTK_POS_BOTTOM = 3
+
+global int.GTK_REVEALER_NONE        = 0
+global int.GTK_REVEALER_CROSSFADE   = 1
+global int.GTK_REVEALER_SLIDE_RIGHT = 2
+global int.GTK_REVEALER_SLIDE_LEFT  = 3
+global int.GTK_REVEALER_SLIDE_UP    = 4
+global int.GTK_REVEALER_SLIDE_DOWN  = 5
+
+global int.GTK_STACK_NONE            = 0
+global int.GTK_STACK_CROSSFADE       = 1
+global int.GTK_STACK_SLIDE_RIGHT     = 2
+global int.GTK_STACK_SLIDE_LEFT      = 3
+global int.GTK_STACK_SLIDE_UP        = 4
+global int.GTK_STACK_SLIDE_DOWN      = 5
+global int.GTK_STACK_SLIDE_LEFT_RIGHT = 6
+global int.GTK_STACK_SLIDE_UP_DOWN   = 7
