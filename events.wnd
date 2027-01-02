@@ -96,9 +96,15 @@ func.handle_gtk(int.ev) -> void {
                 windview.vw_step_frame(1)
             }
             touch()
-        } else if k == 65307 {          // Escape - выход
-            g_quit = 1
-            return
+        } else if k == 65307 {          // Escape - закрыть панель или выход
+            if g_grid_shown == 1 {
+                toggle_grid()
+            } else if g_info_shown == 1 {
+                toggle_info()
+            } else {
+                g_quit = 1
+                return
+            }
         }
         return
     }
