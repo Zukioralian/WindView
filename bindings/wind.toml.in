@@ -53,6 +53,10 @@ functions = [
   {name="vw_reset_view", symbol="vw_reset_view", params=[], result="void", threading="main_only"},
   {name="vw_file_info", symbol="vw_file_info", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}], threading="main_only"},
   {name="vw_exif_info", symbol="vw_exif_info", params=["const char*"], result="const char*", result_policy="copy_cstr", args=[{index=1, policy="borrow_cstr"}], threading="main_only"},
+  {name="vw_trash", symbol="vw_trash", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}], threading="main_only"},
+  {name="vw_save_frame", symbol="vw_save_frame", params=["const char*"], result="int", args=[{index=1, policy="borrow_cstr"}], threading="main_only"},
+  {name="vw_step_frame", symbol="vw_step_frame", params=["int"], result="void", threading="main_only"},
+  {name="vw_pictures_dir", symbol="vw_pictures_dir", params=[], result="const char*", result_policy="copy_cstr", threading="main_only"},
 ]
 
 [[native.providers]]
