@@ -70,6 +70,12 @@ int         vw_volume(void);
 void        vw_set_rate(double rate);
 void        vw_set_resume(int ms); /* 0 or less disables resume */
 
+/* trash, frame grab and frame stepping */
+int         vw_trash(const char *path);       /* move to the system trash */
+int         vw_save_frame(const char *path);  /* current photo or video frame as PNG */
+void        vw_step_frame(int dir);           /* pause and move one frame */
+const char *vw_pictures_dir(void);            /* XDG pictures dir or HOME */
+
 /* subtitles */
 const char *vw_find_sub(const char *video); /* sibling .srt/.vtt or "" */
 void        vw_set_sub(const char *path);   /* "" clears */

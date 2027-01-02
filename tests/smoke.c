@@ -89,7 +89,25 @@ int main(int argc, char **argv) {
     vw_set_rate(1.5);
     pump_ms(300);
 
+    vw_seek_ms(1000);
+    pump_ms(400);
+    vw_toggle(); /* pause */
+    pump_ms(300);
+    int before_step = vw_position();
+    vw_step_frame(1);
+    pump_ms(400);
+    printf("step %d -> %d\n", before_step, vw_position());
+    check("frame step moves forward", vw_position() > before_step);
+    check("frame step pauses", vw_playing() == 0);
+    check("save video frame", vw_save_frame("frame-video.png") == 1);
+    check("pictures dir known", vw_pictures_dir()[0] != '\0');
+
     check("photo again after video", vw_show_image(image) == 1);
+    check("save photo frame", vw_save_frame("frame-photo.png") == 1);
+    FILE *trash_me = fopen("trash-me.txt", "w");
+    if (trash_me) { fputs("x", trash_me); fclose(trash_me); }
+    check("trash moves the file",
+          vw_trash("trash-me.txt") == 1 && access("trash-me.txt", F_OK) != 0);
     pump_ms(200);
     check("video again after photo", vw_play(video) == 1);
     pump_ms(800);

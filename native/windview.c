@@ -17,6 +17,7 @@ static GtkWidget *g_window, *g_image_da, *g_video_box, *g_video_widget;
 static char *g_last_error = NULL;
 static char g_sink_name[64] = "";
 static GstElement *g_pipeline;
+static GstElement *g_vsink; /* owned by the pipeline, weak pointer */
 static GdkPixbuf *g_pixbuf;
 static int g_mode = WV_IMAGE;
 static double g_zoom = 1.0, g_pan_x = 0.0, g_pan_y = 0.0;
@@ -330,6 +331,7 @@ static int ensure_pipeline(void) {
     /* playbin takes ownership of the sinks; unreffing them here
        frees elements the pipeline still points at. */
     g_object_set(playbin, "video-sink", vsink, NULL);
+    g_vsink = vsink;
     /* Audio is optional: a missing autoaudiosink must not kill video. */
     GstElement *asink = gst_element_factory_make("autoaudiosink", "wv-audio");
     if (asink) {
@@ -737,6 +739,187 @@ const char *vw_last_error(void) { return g_last_error ? g_last_error : ""; }
 const char *vw_video_sink(void) { return g_sink_name; }
 int vw_event_arg(void) { return g_ev_a0; }
 int vw_event_arg2(void) { return g_ev_a1; }
+
+
+/* g_file_trash refuses some filesystems ("Trashing on system
+   internal mounts is not supported" in containers and on odd
+   mounts). Fall back to the freedesktop trash layout by hand so
+   Delete still works there. */
+static int trash_by_hand(const char *path) {
+    const char *data_home = g_getenv("XDG_DATA_HOME");
+    char *trash = NULL;
+    if (data_home && *data_home) {
+        trash = g_build_filename(data_home, "Trash", NULL);
+    } else {
+        const char *home = g_get_home_dir();
+        if (!home) return 0;
+        trash = g_build_filename(home, ".local", "share", "Trash", NULL);
+    }
+    char *files_dir = g_build_filename(trash, "files", NULL);
+    char *info_dir = g_build_filename(trash, "info", NULL);
+    int ok = 0;
+    if (g_mkdir_with_parents(files_dir, 0700) == 0 &&
+        g_mkdir_with_parents(info_dir, 0700) == 0) {
+        char *base = g_path_get_basename(path);
+        char *abs = abs_path(path);
+        for (int n = 0; n < 1000 && !ok; n++) {
+            char *name = n == 0 ? g_strdup(base)
+                                : g_strdup_printf("%s.%d", base, n);
+            char *dest = g_build_filename(files_dir, name, NULL);
+            char *info_name = g_strdup_printf("%s.trashinfo", name);
+            char *info = g_build_filename(info_dir, info_name, NULL);
+            if (!g_file_test(dest, G_FILE_TEST_EXISTS) &&
+                !g_file_test(info, G_FILE_TEST_EXISTS)) {
+                GFile *src = g_file_new_for_path(path);
+                GFile *dst = g_file_new_for_path(dest);
+                GError *err = NULL;
+                if (g_file_move(src, dst, G_FILE_COPY_NONE, NULL, NULL,
+                                NULL, &err)) {
+                    char *escaped = g_uri_escape_string(abs ? abs : path,
+                                                        "/", FALSE);
+                    GDateTime *now = g_date_time_new_now_local();
+                    char *when = g_date_time_format(now, "%Y-%m-%dT%H:%M:%S");
+                    char *text = g_strdup_printf(
+                        "[Trash Info]\nPath=%s\nDeletionDate=%s\n",
+                        escaped, when);
+                    ok = g_file_set_contents(info, text, -1, NULL) ? 1 : 0;
+                    g_free(text);
+                    g_free(when);
+                    g_date_time_unref(now);
+                    g_free(escaped);
+                } else if (err) {
+                    set_error(err->message);
+                    g_clear_error(&err);
+                }
+                g_object_unref(src);
+                g_object_unref(dst);
+            }
+            g_free(name);
+            g_free(dest);
+            g_free(info_name);
+            g_free(info);
+        }
+        g_free(base);
+        g_free(abs);
+    }
+    g_free(files_dir);
+    g_free(info_dir);
+    g_free(trash);
+    return ok;
+}
+
+int vw_trash(const char *path) {
+    if (!path || !*path) return 0;
+    GFile *file = g_file_new_for_path(path);
+    GError *err = NULL;
+    gboolean ok = g_file_trash(file, NULL, &err);
+    g_object_unref(file);
+    if (ok) return 1;
+    if (err) g_clear_error(&err);
+    if (trash_by_hand(path)) return 1;
+    if (!vw_last_error()[0]) set_error("could not move the file to trash");
+    return 0;
+}
+
+const char *vw_pictures_dir(void) {
+    const char *dir = g_get_user_special_dir(G_USER_DIRECTORY_PICTURES);
+    if (dir && *dir) return dir;
+    const char *home = g_get_home_dir();
+    return home ? home : ".";
+}
+
+int vw_save_frame(const char *path) {
+    if (!path || !*path) return 0;
+    GError *err = NULL;
+    if (g_mode == WV_IMAGE) {
+        if (!g_pixbuf) return 0;
+        GdkPixbuf *out = g_pixbuf;
+        if (g_rot % 4 != 0) {
+            GdkPixbufRotation rot = g_rot == 1 ? GDK_PIXBUF_ROTATE_CLOCKWISE
+                                  : g_rot == 2 ? GDK_PIXBUF_ROTATE_UPSIDEDOWN
+                                               : GDK_PIXBUF_ROTATE_COUNTERCLOCKWISE;
+            out = gdk_pixbuf_rotate_simple(g_pixbuf, rot);
+            if (!out) return 0;
+        }
+        gboolean ok = gdk_pixbuf_save(out, path, "png", &err, NULL);
+        if (out != g_pixbuf) g_object_unref(out);
+        if (err) { set_error(err->message); g_clear_error(&err); }
+        return ok ? 1 : 0;
+    }
+    if (!g_pipeline) return 0;
+    GstCaps *caps = gst_caps_new_simple("video/x-raw", "format",
+                                        G_TYPE_STRING, "RGB", NULL);
+    GstSample *sample = NULL;
+    g_signal_emit_by_name(g_pipeline, "convert-sample", caps, &sample);
+    gst_caps_unref(caps);
+    if (!sample) {
+        set_error("could not grab the current frame");
+        return 0;
+    }
+    int ok = 0;
+    GstBuffer *buffer = gst_sample_get_buffer(sample);
+    GstCaps *sample_caps = gst_sample_get_caps(sample);
+    gint width = 0, height = 0;
+    if (buffer && sample_caps && gst_caps_get_size(sample_caps) > 0) {
+        GstStructure *st = gst_caps_get_structure(sample_caps, 0);
+        gst_structure_get_int(st, "width", &width);
+        gst_structure_get_int(st, "height", &height);
+    }
+    if (width > 0 && height > 0) {
+        GstMapInfo map;
+        if (gst_buffer_map(buffer, &map, GST_MAP_READ)) {
+            /* Packed RGB: the buffer is stride * height bytes. */
+            int stride = (int)(map.size / (gsize)height);
+            if (stride >= width * 3) {
+                GdkPixbuf *pb = gdk_pixbuf_new_from_data(
+                    map.data, GDK_COLORSPACE_RGB, FALSE, 8,
+                    width, height, stride, NULL, NULL);
+                if (pb) {
+                    ok = gdk_pixbuf_save(pb, path, "png", &err, NULL) ? 1 : 0;
+                    g_object_unref(pb);
+                }
+            }
+            gst_buffer_unmap(buffer, &map);
+        }
+    }
+    if (err) { set_error(err->message); g_clear_error(&err); }
+    if (!ok && !vw_last_error()[0])
+        set_error("could not grab the current frame");
+    gst_sample_unref(sample);
+    return ok;
+}
+
+void vw_step_frame(int dir) {
+    if (!g_pipeline || g_mode != WV_VIDEO || dir == 0) return;
+    gst_element_set_state(g_pipeline, GST_STATE_PAUSED);
+    /* Frame length from the sink caps when they carry a framerate,
+       25 fps as a plain fallback. */
+    gint64 frame_ns = GST_SECOND / 25;
+    if (g_vsink) {
+        GstPad *pad = gst_element_get_static_pad(g_vsink, "sink");
+        if (pad) {
+            GstCaps *caps = gst_pad_get_current_caps(pad);
+            if (caps && gst_caps_get_size(caps) > 0) {
+                gint num = 0, den = 1;
+                if (gst_structure_get_fraction(
+                        gst_caps_get_structure(caps, 0), "framerate",
+                        &num, &den) && num > 0)
+                    frame_ns = GST_SECOND * den / num;
+            }
+            if (caps) gst_caps_unref(caps);
+            gst_object_unref(pad);
+        }
+    }
+    gint64 pos = 0;
+    if (!gst_element_query_position(g_pipeline, GST_FORMAT_TIME, &pos))
+        return;
+    gint64 target = pos + (dir > 0 ? frame_ns : -frame_ns);
+    if (target < 0) target = 0;
+    gst_element_seek_simple(g_pipeline, GST_FORMAT_TIME,
+                            (GstSeekFlags)(GST_SEEK_FLAG_FLUSH |
+                                           GST_SEEK_FLAG_ACCURATE),
+                            target);
+}
 
 /* ---------- file info and EXIF ---------- */
 

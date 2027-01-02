@@ -83,6 +83,9 @@ gst-launch-1.0 -q videotestsrc num-buffers=150 pattern=ball \
     ! vp8enc deadline=1 ! webmmux ! filesink location="$WORK/clip.webm"
 
 cd "$WORK"
+# Keep the trash test inside the work dir.
+export XDG_DATA_HOME="$WORK/data"
+mkdir -p "$XDG_DATA_HOME"
 if [ -n "${DISPLAY:-}" ]; then
     ./smoke pic.png clip.webm broken.mp4
 else
