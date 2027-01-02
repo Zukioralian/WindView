@@ -2,7 +2,7 @@
 
 # WindView
 
-Просмотрщик фото и видео на Wind и GStreamer. Окно, HUD и трей построены на [wind-gtk](https://github.com/Zukioralian/wind-gtk), фото и видео рисует небольшой нативный мост.
+Просмотрщик фото и видео на Wind и GStreamer. Окно, HUD и трей построены на [wind-gtk](https://github.com/Wind-Enjoyers/wind-gtk), фото и видео рисует небольшой нативный мост.
 
 ## Зависимости
 
